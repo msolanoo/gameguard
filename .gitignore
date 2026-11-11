@@ -1,0 +1,8 @@
+*.log
+*.jsonl
+state.json
+webstate.json
+*.bak
+sync.txt
+fg/
+tmp/

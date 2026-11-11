@@ -1,0 +1,51 @@
+# GameGuard
+
+Home parental control for one Windows user account (child account `child` on PC `ChildPC`).
+Enforces play windows, a daily minute budget, and app/site blocking.
+
+**Keep this repo private.** It documents how enforcement works.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `GameGuard.ps1` | Enforcement. Installs a SYSTEM scheduled task that runs every minute (kills apps, manages a hosts-file block, counts usage, pulls config). |
+| `fgreport.ps1` | Foreground-window helper; writes `fg\fg.json` so `activeOnly` apps only count while in front. |
+| `summarize.py` | Turns `usage.log` + `web.jsonl` into per-day `d-YYYY-MM-DD.json` summaries for the report artifact. |
+
+Install / manage (elevated PowerShell): `.\GameGuard.ps1 -Install | -Uninstall | -Status | -SetSync "<raw url>"`.
+
+## Data flow
+
+```
+control panel --commits--> public repo msolanoo/games (config.json only)
+        |
+        v  (PC pulls raw URL from sync.txt every minute)
+C:\ProgramData\GameGuard\config.json  --> GameGuard.ps1 --> usage.log, web.jsonl, state.json, guard.log
+        |
+        v  summarize.py usage.log web.jsonl OUTDIR
+report artifact (docs d-YYYY-MM-DD, meta, today)
+```
+
+The public `msolanoo/games` repo holds **only** `config.json`; the PC's `sync.txt` points at its raw URL.
+So the repo copy is the source of truth for rules; the PC copy is a synced cache.
+
+## config.json schema
+
+- `childUser`: account name.
+- `lockdown`: bool, blocks every listed app and site.
+- `bonus`: `{date, minutes}` extra minutes for a date.
+- `schedule`: per weekday `{minutes, windows[]}` (windows like 17:00-21:30).
+- `apps[]`: `name`, `match` (process names), `paths` (globs), `mode` (`scheduled`/`always`), `activeOnly`, `limit {weekday, weekend}`.
+- `sites[]`: `{domain, mode}`.
+
+Read with `utf-8-sig`; the PC copy may have a BOM.
+
+## Runtime data (not in repo)
+
+`C:\ProgramData\GameGuard\`: `usage.log`, `web.jsonl`, `state.json`, `webstate.json`, `guard.log`, `config.json`, `sync.txt`. Logs contain the child's activity; do not commit them.
+
+## TODO
+
+- Decide where the control panel page lives and how it commits to `games`.
+- Unattended report refresh (PC push of logs, or connect the folder to the Claude app).
