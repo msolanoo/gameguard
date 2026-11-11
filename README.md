@@ -11,6 +11,7 @@ Enforces play windows, a daily minute budget, and app/site blocking.
 |---|---|
 | `GameGuard.ps1` | Enforcement. Installs a SYSTEM scheduled task that runs every minute (kills apps, manages a hosts-file block, counts usage, pulls config). |
 | `fgreport.ps1` | Foreground-window helper; writes `fg\fg.json` so `activeOnly` apps only count while in front. |
+| `panel/panel.html` | Snapshot of the GameGuard Panel artifact (https://claude.ai/artifact/ANiVzts2TBN6hv5ohZDWwm): a form that edits rules and exports `config.json` (Copy JSON / Download). It does not push to GitHub itself; the live copy is the artifact. |
 | `summarize.py` | Turns `usage.log` + `web.jsonl` into per-day `d-YYYY-MM-DD.json` summaries for the report artifact. |
 
 Install / manage (elevated PowerShell): `.\GameGuard.ps1 -Install | -Uninstall | -Status | -SetSync "<raw url>"`.
@@ -47,5 +48,5 @@ Read with `utf-8-sig`; the PC copy may have a BOM.
 
 ## TODO
 
-- Decide where the control panel page lives and how it commits to `games`.
+- Panel exports JSON only; the 'Update GameGuard rules from panel' commits to `games` are made outside the panel. Decide whether to automate that.
 - Unattended report refresh (PC push of logs, or connect the folder to the Claude app).

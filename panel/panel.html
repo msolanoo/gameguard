@@ -1,0 +1,568 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>GameGuard Panel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one narrow control column, hairline-separated sections, 24h strips make the week readable at a glance. */
+:root {
+  --bg: #f3f5f7; --surface: #ffffff; --field: #f8fafb; --ink: #14202b; --muted: #5a6876;
+  --line: #d6dde4; --track: #e3e8ed; --accent: #0f766e; --on-accent: #ffffff;
+  --danger: #b42318; --danger-bg: #fdecea; --warn: #8a5a00;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1318; --surface: #141c24; --field: #0f171d; --ink: #e5edf3; --muted: #8b99a6;
+    --line: #25313c; --track: #202b35; --accent: #2dd4bf; --on-accent: #06201d;
+    --danger: #f97066; --danger-bg: #2a1614; --warn: #e3b341; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1318; --surface: #141c24; --field: #0f171d; --ink: #e5edf3; --muted: #8b99a6;
+  --line: #25313c; --track: #202b35; --accent: #2dd4bf; --on-accent: #06201d;
+  --danger: #f97066; --danger-bg: #2a1614; --warn: #e3b341; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--sans); padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; }
+header { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; padding-bottom: 20px; }
+h1 { font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); font: 400 13px var(--mono); margin-top: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.status { font: 400 12px var(--mono); color: var(--muted); min-width: 120px; text-align: right; }
+section { border-top: 1px solid var(--line); padding: 24px 0; }
+h2 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.hint { color: var(--muted); font-size: 13px; margin: 0 0 16px; max-width: 64ch; }
+.btn { font: 500 13px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.small { padding: 3px 8px; font-size: 12px; }
+.btn[hidden] { display: none !important; }
+:is(.btn, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=text], input[type=number], input[type=time], select, textarea {
+  font: 400 14px var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; min-width: 0; }
+input[type=time], input[type=number] { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.banner { display: none; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger);
+  border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 20px; }
+.banner.on { display: block; }
+.banner ul { margin: 0; padding-left: 18px; }
+.row2 { display: flex; flex-wrap: wrap; gap: 24px 40px; align-items: flex-start; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .cap { font: 500 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.switch { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.bonus-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.note { font-size: 13px; color: var(--muted); }
+.dayrow { display: grid; grid-template-columns: 96px 1fr 150px; gap: 8px 16px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.dayrow:first-child { border-top: 1px solid var(--line); }
+.dayname { font-weight: 500; padding-top: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 4px 2px 6px; }
+.chip input { border: 0; background: transparent; padding: 3px 2px; }
+.chip .dash { color: var(--muted); }
+.x { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 4px; }
+.x:hover { color: var(--danger); }
+.strip { grid-column: 2 / 4; height: 6px; background: var(--track); border-radius: 3px; position: relative; overflow: hidden; }
+.strip i { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+.minwrap { display: flex; flex-direction: column; gap: 4px; }
+.minwrap .line { display: flex; align-items: center; gap: 6px; }
+.minwrap input { width: 80px; }
+.eff { font: 400 12px var(--mono); color: var(--muted); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.total { margin-left: auto; font: 500 13px var(--mono); }
+.item { display: grid; grid-template-columns: 1fr 170px 32px; gap: 8px 10px; align-items: end; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.item:first-child { border-top: 1px solid var(--line); }
+.item .wide { grid-column: 1 / 3; }
+.item label { display: flex; flex-direction: column; gap: 4px; }
+.item input, .item select { width: 100%; }
+.limits { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.item .limits label { flex-direction: row; align-items: center; gap: 6px; }
+.item .limits input { width: 84px; }
+.site { grid-template-columns: 1fr 170px 32px; align-items: center; padding: 8px 0; }
+.addrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.addrow input { flex: 1 1 240px; }
+ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+code { font: 400 13px var(--mono); background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+details { margin-top: 16px; }
+summary { cursor: pointer; font-weight: 500; font-size: 13px; }
+textarea#raw { width: 100%; height: 220px; margin-top: 10px; font: 400 12px/1.5 var(--mono); resize: vertical; }
+ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 620px) {
+  .dayrow { grid-template-columns: 1fr; }
+  .strip { grid-column: 1; }
+  .dayname { padding-top: 0; }
+  .item, .site { grid-template-columns: 1fr 32px; }
+  .item .wide { grid-column: 1 / 3; }
+  .status { text-align: left; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>GameGuard Panel</h1>
+      <div class="sub" id="sub">rules for (set a username)</div>
+    </div>
+    <div class="actions">
+      <span class="status" id="status" role="status">Loading…</span>
+      <button class="btn" id="copy" type="button">Copy JSON</button>
+      <button class="btn primary" id="download" type="button" hidden>Download config.json</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" role="alert"></div>
+
+  <section id="account">
+    <h2>Account and overrides</h2>
+    <p class="hint">Rules apply to one Windows account only. Your own admin account is never touched.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="childUser">Windows username</label>
+        <input type="text" id="childUser" autocomplete="off" spellcheck="false" placeholder="e.g. mateo">
+      </div>
+      <div class="field">
+        <span class="cap">Lockdown</span>
+        <label class="switch"><input type="checkbox" id="lockdown"> Block every listed app and site now</label>
+      </div>
+      <div class="field">
+        <span class="cap">Extra time today</span>
+        <div class="bonus-btns">
+          <button class="btn small" type="button" data-bonus="15">+15 min</button>
+          <button class="btn small" type="button" data-bonus="30">+30 min</button>
+          <button class="btn small" type="button" data-bonus="60">+60 min</button>
+          <button class="btn small" type="button" data-bonus="0">Clear</button>
+        </div>
+        <span class="note" id="bonusNote"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="schedule">
+    <h2>Weekly schedule</h2>
+    <p class="hint">Play windows say when games may run. The daily minutes cap how long they can run inside those windows. The bar under each day shows the 24 hours from midnight to midnight.</p>
+    <div id="sched"></div>
+    <div class="tools">
+      <button class="btn small" type="button" id="copyWeek">Copy Monday to Tuesday–Friday</button>
+      <button class="btn small" type="button" id="copyWeekend">Copy Saturday to Sunday</button>
+      <span class="total" id="total"></span>
+    </div>
+  </section>
+
+  <section id="appsec">
+    <h2>Apps</h2>
+    <p class="hint">Scheduled apps follow the weekly schedule. Always-blocked apps never run. Use the process name from Task Manager (Details tab, without .exe). Path patterns catch every game installed in a launcher's folder. Give an app its own weekday or weekend minutes to take it off the shared budget; leave it blank to share. Every app still follows the play windows.</p>
+    <div id="apps"></div>
+    <div class="addrow"><button class="btn" type="button" id="addApp">Add app</button></div>
+  </section>
+
+  <section id="sitesec">
+    <h2>Websites</h2>
+    <p class="hint">Scheduled sites are blocked outside play windows. Always-blocked sites never load. List subdomains you want blocked explicitly, for example <code>store.steampowered.com</code>. The <code>www.</code> version is added for you.</p>
+    <div id="sites"></div>
+    <div class="addrow">
+      <input type="text" id="newSite" placeholder="domain.com, another.com" aria-label="Domains to add" spellcheck="false">
+      <button class="btn" type="button" id="addSite">Add websites</button>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Put it on the PC</h2>
+    <ol class="steps">
+      <li>On the PC, keep one Administrator account for yourself with a password he does not know, and set his account to Standard.</li>
+      <li>Copy <code>GameGuard.ps1</code> to the PC, open PowerShell as Administrator and run <code>.\GameGuard.ps1 -Install</code>.</li>
+      <li>First time only: download <code>config.json</code> here and replace <code>C:\ProgramData\GameGuard\config.json</code> on the PC.</li>
+      <li>Check with <code>.\GameGuard.ps1 -Status</code>. Every kill and block is logged in <code>C:\ProgramData\GameGuard\guard.log</code>.</li>
+    </ol>
+    <details open>
+      <summary>Change rules from anywhere</summary>
+      <ol class="steps" style="margin-top:10px">
+        <li>On github.com, create a <strong>secret gist</strong> with one file named <code>config.json</code> and paste the JSON from this page.</li>
+        <li>Open the gist, click <strong>Raw</strong> and copy the address. Delete the long code between <code>/raw/</code> and the file name, so it always points to the latest version: <code>https://gist.githubusercontent.com/USER/GISTID/raw/config.json</code></li>
+        <li>On the PC, in an admin PowerShell, run <code>.\GameGuard.ps1 -SetSync "https://gist.githubusercontent.com/USER/GISTID/raw/config.json"</code></li>
+        <li>From then on, change rules here, press Copy JSON and paste it into the gist from any device. The PC updates within a few minutes.</li>
+      </ol>
+      <p class="note" style="margin-top:10px">A secret gist is unlisted, not private: anyone with the address can read it, and only you can edit it. Keep the address off his computer. A bad or unreachable file is ignored and the last good rules stay in force.</p>
+    </details>
+    <details>
+      <summary>What it cannot catch</summary>
+      <ul class="limits" style="margin-top:10px">
+        <li>Sites you have not listed, VPNs and web proxies, and browsers other than Edge, Chrome and Firefox if they use encrypted DNS.</li>
+        <li>Time on websites is not counted against the daily minutes. Only app time is.</li>
+        <li>A play window cannot cross midnight. Use two windows instead.</li>
+        <li>Consoles, phones and other computers.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>View config.json</summary>
+      <textarea id="raw" readonly spellcheck="false" aria-label="Generated config.json"></textarea>
+    </details>
+  </section>
+</div>
+
+<script>
+(function () {
+  var DAYS = [["mon","Monday"],["tue","Tuesday"],["wed","Wednesday"],["thu","Thursday"],["fri","Friday"],["sat","Saturday"],["sun","Sunday"]];
+  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+  var wk = function (w, m) { return { windows: w, minutes: m }; };
+  var app = function (name, match, paths) { return { name: name, match: match, paths: paths, mode: "scheduled" }; };
+  var site = function (d) { return { domain: d, mode: "scheduled" }; };
+  var DEFAULT = {
+    childUser: "", lockdown: false, bonus: { date: "", minutes: 0 },
+    schedule: {
+      mon: wk(["17:00-18:30"], 60), tue: wk(["17:00-18:30"], 60), wed: wk(["17:00-18:30"], 60),
+      thu: wk(["17:00-18:30"], 60), fri: wk(["17:00-19:00"], 90),
+      sat: wk(["10:00-12:00", "14:00-16:00"], 120), sun: wk(["10:00-12:00", "14:00-16:00"], 120)
+    },
+    apps: [
+      app("Steam", ["steam", "steamwebhelper"], ["*\\steamapps\\common\\*"]),
+      app("Epic Games", ["epicgameslauncher", "epicwebhelper"], ["*\\Epic Games\\*"]),
+      app("Roblox", ["robloxplayerbeta", "robloxstudiobeta"], ["*\\Roblox\\Versions\\*"]),
+      app("Riot / Valorant / League", ["riotclientservices", "riotclientux", "valorant-win64-shipping", "leagueclient"], ["*\\Riot Games\\*"]),
+      app("Battle.net / Blizzard", ["battle.net"], ["*\\Battle.net\\*", "*\\Blizzard Entertainment\\*"]),
+      app("Minecraft", ["minecraftlauncher", "minecraft"], ["*\\.minecraft\\*"]),
+      app("EA / Ubisoft / GOG", ["eadesktop", "origin", "ubisoftconnect", "upc", "galaxyclient"], ["*\\EA Games\\*", "*\\Ubisoft\\*", "*\\GOG Galaxy\\Games\\*"]),
+      app("Xbox app games", ["xboxpcapp"], ["*\\XboxGames\\*"]),
+      app("Discord", ["discord", "discordptb", "discordcanary"], ["*\\Discord\\app-*", "*\\DiscordPTB\\*", "*\\DiscordCanary\\*"]),
+      { name: "Web browsers", match: ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "arc"], paths: ["*\\Tor Browser\\*"], mode: "scheduled", activeOnly: true, limit: { weekday: 90, weekend: 120 } }
+    ],
+    sites: ["roblox.com","epicgames.com","fortnite.com","store.steampowered.com","steamcommunity.com","twitch.tv","poki.com","crazygames.com","miniclip.com","y8.com","kongregate.com","itch.io","discord.com","discord.gg","discordapp.com","discordapp.net","discord.media"].map(site)
+  };
+
+  var cfg = clone(DEFAULT), dbc = null, dlc = null, dirty = false, saving = false, saveTimer = null, rows = [];
+  var $ = function (s) { return document.querySelector(s); };
+
+  function el(tag, props) {
+    var e = document.createElement(tag);
+    Object.keys(props || {}).forEach(function (k) {
+      var v = props[k];
+      if (k === "class") e.className = v;
+      else if (k.indexOf("on") === 0) e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, "");
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      kids.forEach(function (c) { if (c != null) e.append(c); });
+    }
+    return e;
+  }
+  var todayStr = function () {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  };
+  var toMin = function (t) { var p = t.split(":"); return Number(p[0]) * 60 + Number(p[1]); };
+  var winOk = function (w) {
+    var p = w.split("-");
+    return p.length === 2 && /^\d\d:\d\d$/.test(p[0]) && /^\d\d:\d\d$/.test(p[1]) && toMin(p[1]) > toMin(p[0]);
+  };
+  var splitList = function (s, sep) { return s.split(sep).map(function (x) { return x.trim(); }).filter(Boolean); };
+  var cleanDomain = function (s) {
+    return s.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, "");
+  };
+  var domainOk = function (d) { return /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(d); };
+  var fmtH = function (m) { var h = Math.floor(m / 60), r = m % 60; return h + "h" + (r ? " " + String(r).padStart(2, "0") + "m" : ""); };
+
+  function normalize(c) {
+    var n = clone(DEFAULT);
+    if (!c) return n;
+    n.childUser = String(c.childUser || "");
+    n.lockdown = !!c.lockdown;
+    n.bonus = { date: (c.bonus && c.bonus.date) || "", minutes: Number(c.bonus && c.bonus.minutes) || 0 };
+    DAYS.forEach(function (d) {
+      var s = c.schedule && c.schedule[d[0]];
+      if (s) n.schedule[d[0]] = { windows: Array.isArray(s.windows) ? s.windows.map(String) : [], minutes: Number(s.minutes) || 0 };
+    });
+    if (Array.isArray(c.apps)) n.apps = c.apps.map(function (a) {
+      var l = a.limit || {}, num = function (v) { return v === null || v === undefined || v === "" ? null : Number(v); };
+      return { name: String(a.name || ""), match: (a.match || []).map(String), paths: (a.paths || []).map(String), mode: a.mode === "always" ? "always" : "scheduled",
+        limit: { weekday: num(l.weekday), weekend: num(l.weekend) }, activeOnly: !!a.activeOnly };
+    });
+    if (Array.isArray(c.sites)) n.sites = c.sites.map(function (s) {
+      return { domain: String(s.domain || ""), mode: s.mode === "always" ? "always" : "scheduled" };
+    });
+    return n;
+  }
+
+  function exportObj() {
+    var o = clone(cfg);
+    o.childUser = o.childUser.trim();
+    o.apps = o.apps.filter(function (a) { return a.name.trim() || a.match.length || a.paths.length; }).map(function (a) {
+      var r = { name: a.name.trim(), match: a.match.map(function (m) { return m.toLowerCase().replace(/\.exe$/, ""); }), paths: a.paths, mode: a.mode };
+      var l = a.limit || {};
+      if (a.mode !== "always" && (l.weekday != null || l.weekend != null)) r.limit = { weekday: l.weekday, weekend: l.weekend };
+      if (a.activeOnly) r.activeOnly = true;
+      return r;
+    });
+    o.sites = o.sites.map(function (s) { return { domain: cleanDomain(s.domain), mode: s.mode }; }).filter(function (s) { return s.domain; });
+    if (o.bonus.date !== todayStr() || !o.bonus.minutes) o.bonus = { date: "", minutes: 0 };
+    return o;
+  }
+
+  function validate() {
+    var p = [];
+    var u = cfg.childUser.trim();
+    if (!u) p.push("Enter the Windows username the rules apply to.");
+    DAYS.forEach(function (d) {
+      var s = cfg.schedule[d[0]];
+      s.windows.forEach(function (w) { if (!winOk(w)) p.push(d[1] + ": a play window must end after it starts (" + (w || "empty") + ").") });
+      if (s.minutes < 0 || s.minutes > 1440) p.push(d[1] + ": daily minutes must be between 0 and 1440.");
+    });
+    cfg.sites.forEach(function (s) {
+      var d = cleanDomain(s.domain);
+      if (d && !domainOk(d)) p.push("Website \u201c" + s.domain + "\u201d is not a valid domain.");
+    });
+    cfg.apps.forEach(function (a) {
+      var l = a.limit || {};
+      [["weekday", l.weekday], ["weekend", l.weekend]].forEach(function (x) {
+        if (x[1] != null && !(x[1] >= 0 && x[1] <= 1440 && Math.floor(x[1]) === x[1])) p.push("App \u201c" + (a.name || "unnamed") + "\u201d: " + x[0] + " minutes must be a whole number from 0 to 1440.");
+      });
+      if ((a.name.trim() || a.match.length || a.paths.length) && !a.match.length && !a.paths.length) p.push("App \u201c" + (a.name || "unnamed") + "\u201d needs a process name or a path pattern.");
+    });
+    return p;
+  }
+
+  function setStatus(t) { $("#status").textContent = t; }
+
+  function derive() {
+    var total = 0;
+    rows.forEach(function (r) {
+      r.strip.textContent = "";
+      var winMin = 0;
+      r.d.windows.forEach(function (w) {
+        if (!winOk(w)) return;
+        var p = w.split("-"), a = toMin(p[0]), b = toMin(p[1]);
+        winMin += b - a;
+        r.strip.append(el("i", { style: "left:" + (a / 14.4) + "%;width:" + ((b - a) / 14.4) + "%" }));
+      });
+      var eff = Math.min(r.d.minutes, winMin);
+      total += eff;
+      r.eff.textContent = winMin ? "plays up to " + fmtH(eff) : "no play time";
+    });
+    $("#total").textContent = "Week total: " + fmtH(total);
+    $("#sub").textContent = "rules for " + (cfg.childUser.trim() || "(set a username)");
+    var b = cfg.bonus.date === todayStr() ? cfg.bonus.minutes : 0;
+    $("#bonusNote").textContent = b ? "+" + b + " min added for " + todayStr() + ". Download the config again to apply." : "No extra time added today.";
+    $("#raw").value = JSON.stringify(exportObj(), null, 2);
+    var probs = validate(), bn = $("#banner");
+    bn.classList.toggle("on", probs.length > 0);
+    bn.textContent = "";
+    if (probs.length) {
+      bn.append(el("strong", {}, "Fix before exporting:"), el("ul", {}, probs.map(function (t) { return el("li", {}, t); })));
+    }
+  }
+
+  function queueSave() {
+    dirty = true;
+    derive();
+    setStatus("Saving…");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 700);
+  }
+
+  async function save() {
+    if (saving) { saveTimer = setTimeout(save, 500); return; }
+    var snap = JSON.stringify(cfg);
+    try { localStorage.setItem("gg-cfg", snap); } catch (e) {}
+    if (!dbc) { dirty = false; setStatus("Saved in this browser"); return; }
+    saving = true;
+    try {
+      await dbc.doc("settings/config").set({ config: clone(cfg), updatedAt: Date.now() });
+      dirty = JSON.stringify(cfg) !== snap;
+      setStatus(dirty ? "Saving…" : "Saved");
+      if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+    } catch (e) {
+      setStatus("Not saved (" + ((e && e.code) || "error") + ")");
+    } finally { saving = false; }
+  }
+
+  function modeSelect(value, onchange, label) {
+    var s = el("select", { "aria-label": label },
+      el("option", { value: "scheduled" }, "Scheduled"),
+      el("option", { value: "always" }, "Always blocked"));
+    s.value = value;
+    s.addEventListener("change", function () { onchange(s.value); });
+    return s;
+  }
+
+  function renderSchedule() {
+    var box = $("#sched");
+    box.textContent = "";
+    rows = [];
+    DAYS.forEach(function (day) {
+      var k = day[0], label = day[1], d = cfg.schedule[k];
+      var chips = el("div", { class: "chips" });
+      var strip = el("div", { class: "strip", "aria-hidden": "true" });
+      var eff = el("div", { class: "eff" });
+      function drawChips() {
+        chips.textContent = "";
+        d.windows.forEach(function (w, i) {
+          var p = w.split("-");
+          var ta = el("input", { type: "time", value: p[0] || "", "aria-label": label + " window " + (i + 1) + " start" });
+          var tb = el("input", { type: "time", value: p[1] || "", "aria-label": label + " window " + (i + 1) + " end" });
+          var upd = function () { d.windows[i] = ta.value + "-" + tb.value; queueSave(); };
+          ta.addEventListener("change", upd);
+          tb.addEventListener("change", upd);
+          var rm = el("button", { class: "x", type: "button", "aria-label": "Remove " + label + " window " + (i + 1),
+            onclick: function () { d.windows.splice(i, 1); drawChips(); queueSave(); } }, "\u00d7");
+          chips.append(el("span", { class: "chip" }, ta, el("span", { class: "dash" }, "\u2013"), tb, rm));
+        });
+        chips.append(el("button", { class: "btn small", type: "button",
+          onclick: function () { d.windows.push("16:00-17:00"); drawChips(); queueSave(); } }, "+ Window"));
+      }
+      drawChips();
+      var mins = el("input", { type: "number", min: "0", max: "1440", step: "5", value: String(d.minutes), "aria-label": label + " daily minutes" });
+      mins.addEventListener("input", function () { d.minutes = Number(mins.value) || 0; queueSave(); });
+      var minwrap = el("div", { class: "minwrap" }, el("div", { class: "line" }, mins, el("span", { class: "note" }, "min / day")), eff);
+      box.append(el("div", { class: "dayrow" }, el("div", { class: "dayname" }, label), chips, minwrap, strip));
+      rows.push({ d: d, strip: strip, eff: eff });
+    });
+    derive();
+  }
+
+  function renderApps() {
+    var box = $("#apps");
+    box.textContent = "";
+    cfg.apps.forEach(function (a, i) {
+      var name = el("input", { type: "text", value: a.name, placeholder: "App name", "aria-label": "App name" });
+      name.addEventListener("input", function () { a.name = name.value; queueSave(); });
+      var mode = modeSelect(a.mode, function (v) { a.mode = v; queueSave(); }, "Mode for " + (a.name || "app"));
+      var match = el("input", { type: "text", value: a.match.join(", "), placeholder: "steam, steamwebhelper", spellcheck: "false", "aria-label": "Process names" });
+      match.addEventListener("input", function () { a.match = splitList(match.value, ","); queueSave(); });
+      var paths = el("input", { type: "text", value: a.paths.join("; "), placeholder: "*\\steamapps\\common\\*; *\\Epic Games\\*", spellcheck: "false", "aria-label": "Path patterns" });
+      paths.addEventListener("input", function () { a.paths = splitList(paths.value, ";"); queueSave(); });
+      if (!a.limit) a.limit = { weekday: null, weekend: null };
+      var limIn = function (key, lbl) {
+        var v = a.limit[key];
+        var inp = el("input", { type: "number", min: "0", max: "1440", step: "5", value: v == null ? "" : String(v), placeholder: "shared", "aria-label": lbl + " minutes for " + (a.name || "app") });
+        inp.addEventListener("input", function () { a.limit[key] = inp.value === "" ? null : Number(inp.value); queueSave(); });
+        return el("label", {}, el("span", { class: "note" }, lbl), inp);
+      };
+      var limits = el("div", { class: "wide limits" }, el("span", { class: "cap" }, "Own minutes / day"), limIn("weekday", "Mon\u2013Fri"), limIn("weekend", "Sat\u2013Sun"));
+      var ao = el("input", { type: "checkbox", style: "width:auto", "aria-label": "Count only while " + (a.name || "app") + " is the window in front" });
+      ao.checked = !!a.activeOnly;
+      ao.addEventListener("change", function () { a.activeOnly = ao.checked; queueSave(); });
+      var rm = el("button", { class: "x", type: "button", "aria-label": "Remove app", onclick: function () { cfg.apps.splice(i, 1); renderApps(); queueSave(); } }, "\u00d7");
+      box.append(el("div", { class: "item" },
+        el("label", {}, el("span", { class: "cap" }, "Name"), name),
+        el("label", {}, el("span", { class: "cap" }, "Mode"), mode),
+        rm,
+        el("label", { class: "wide" }, el("span", { class: "cap" }, "Process names, comma separated"), match),
+        el("label", { class: "wide" }, el("span", { class: "cap" }, "Path patterns, semicolon separated"), paths),
+        limits,
+        el("label", { class: "wide", style: "flex-direction:row;align-items:center;gap:8px" }, ao, el("span", { class: "note" }, "Count minutes only while this app is the window in front (for browsers that stay open in the background)"))));
+    });
+    if (!cfg.apps.length) box.append(el("p", { class: "note" }, "No apps listed."));
+  }
+
+  function renderSites() {
+    var box = $("#sites");
+    box.textContent = "";
+    cfg.sites.forEach(function (s, i) {
+      var dom = el("input", { type: "text", value: s.domain, spellcheck: "false", placeholder: "domain.com", "aria-label": "Domain" });
+      dom.addEventListener("input", function () { s.domain = dom.value; queueSave(); });
+      var mode = modeSelect(s.mode, function (v) { s.mode = v; queueSave(); }, "Mode for " + (s.domain || "site"));
+      var rm = el("button", { class: "x", type: "button", "aria-label": "Remove " + s.domain, onclick: function () { cfg.sites.splice(i, 1); renderSites(); queueSave(); } }, "\u00d7");
+      box.append(el("div", { class: "item site" }, dom, mode, rm));
+    });
+    if (!cfg.sites.length) box.append(el("p", { class: "note" }, "No websites listed."));
+  }
+
+  function renderAll() {
+    $("#childUser").value = cfg.childUser;
+    $("#lockdown").checked = cfg.lockdown;
+    renderSchedule(); renderApps(); renderSites(); derive();
+  }
+
+  function getExport() {
+    derive();
+    if (validate().length) { $("#banner").scrollIntoView({ block: "nearest" }); return null; }
+    return JSON.stringify(exportObj(), null, 2);
+  }
+
+  $("#childUser").addEventListener("input", function (e) { cfg.childUser = e.target.value; queueSave(); });
+  $("#lockdown").addEventListener("change", function (e) { cfg.lockdown = e.target.checked; queueSave(); });
+  document.querySelectorAll("[data-bonus]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var add = Number(b.getAttribute("data-bonus"));
+      if (cfg.bonus.date !== todayStr()) cfg.bonus = { date: todayStr(), minutes: 0 };
+      cfg.bonus.minutes = add === 0 ? 0 : cfg.bonus.minutes + add;
+      if (!cfg.bonus.minutes) cfg.bonus = { date: "", minutes: 0 };
+      queueSave();
+    });
+  });
+  $("#copyWeek").addEventListener("click", function () {
+    ["tue", "wed", "thu", "fri"].forEach(function (k) { cfg.schedule[k] = clone(cfg.schedule.mon); });
+    renderSchedule(); queueSave();
+  });
+  $("#copyWeekend").addEventListener("click", function () {
+    cfg.schedule.sun = clone(cfg.schedule.sat); renderSchedule(); queueSave();
+  });
+  $("#addApp").addEventListener("click", function () {
+    cfg.apps.push({ name: "", match: [], paths: [], mode: "scheduled", limit: { weekday: null, weekend: null } });
+    renderApps(); queueSave();
+    var items = document.querySelectorAll("#apps .item input[type=text]");
+    var first = items[items.length - 3]; if (first) first.focus();
+  });
+  function addSites() {
+    var inp = $("#newSite");
+    var list = inp.value.split(/[,\s]+/).map(cleanDomain).filter(Boolean);
+    if (!list.length) return;
+    list.forEach(function (d) {
+      if (!cfg.sites.some(function (s) { return cleanDomain(s.domain) === d; })) cfg.sites.push({ domain: d, mode: "scheduled" });
+    });
+    inp.value = "";
+    renderSites(); queueSave();
+  }
+  $("#addSite").addEventListener("click", addSites);
+  $("#newSite").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addSites(); } });
+
+  $("#copy").addEventListener("click", async function () {
+    var text = getExport();
+    if (text == null) return;
+    try { await navigator.clipboard.writeText(text); setStatus("JSON copied"); }
+    catch (e) {
+      var d = document.querySelector("#install details:last-of-type");
+      d.open = true; $("#raw").focus(); $("#raw").select(); setStatus("Select all and copy");
+    }
+  });
+  $("#download").addEventListener("click", async function () {
+    var text = getExport();
+    if (text == null || !dlc) return;
+    try { await dlc.save({ filename: "config.json", data: text }); setStatus("config.json saved"); }
+    catch (e) {
+      if (e && e.code === "declined") setStatus("Download cancelled");
+      else setStatus("Download unavailable here. Use Copy JSON.");
+    }
+  });
+
+  (async function init() {
+    try { var s = localStorage.getItem("gg-cfg"); if (s) cfg = normalize(JSON.parse(s)); } catch (e) {}
+    renderAll();
+    setStatus("Not synced yet");
+    var c = window.claude;
+    if (!c || !c.use) { setStatus("Saved in this browser"); return; }
+    try { dbc = await c.use("db"); } catch (e) { dbc = null; }
+    try { dlc = await c.use("downloads"); } catch (e) { dlc = null; }
+    if (dlc) $("#download").hidden = false;
+    if (!dbc) { setStatus("Saved in this browser"); return; }
+    dbc.doc("settings/config").onSnapshot(function (snap) {
+      if (snap.exists && !dirty && !saving) {
+        var d = snap.data();
+        if (d && d.config) {
+          var n = normalize(d.config);
+          if (JSON.stringify(n) !== JSON.stringify(cfg)) { cfg = n; renderAll(); }
+        }
+      }
+      if (!dirty) setStatus(snap.exists ? "Saved" : "Not saved yet");
+    }, function () { setStatus("Live sync stopped"); });
+  })();
+})();
+</script>
+
+</body></html>
