@@ -289,6 +289,39 @@ function Ensure-FgHelper($c) {
     }
 }
 
+# ---- steps gate ----
+# config.steps = { goal: 5000, topic: "<ntfy topic>", waive: "YYYY-MM-DD" }. The phone posts today's step count to
+# https://ntfy.sh/<topic>; the guard polls it (at most every 2 min) and caches the result in steps.json.
+# Below the goal the day's base minutes are 0 (parent bonus minutes still apply). waive = today's date opens it.
+function Get-Steps($c, [datetime]$now) {
+    $f = Join-Path $Dir 'steps.json'
+    $today = $now.ToString('yyyy-MM-dd')
+    $cur = $null
+    if (Test-Path $f) { try { $cur = Get-Content $f -Raw | ConvertFrom-Json } catch { } }
+    $cached = if ($cur -and $cur.date -eq $today) { [int]$cur.steps } else { 0 }
+    $due = $true
+    if ($cur -and $cur.polled) { try { $due = ([datetime]$cur.polled) -lt $now.AddMinutes(-2) } catch { } }
+    if (-not $due -or -not $c.steps.topic) { return $cached }
+    $best = $null; $ok = $false
+    try {
+        $since = ([DateTimeOffset]$now.Date).ToUnixTimeSeconds()
+        $resp = Invoke-WebRequest -Uri ('https://ntfy.sh/{0}/json?poll=1&since={1}' -f $c.steps.topic, $since) -UseBasicParsing -TimeoutSec 15
+        $ok = $true
+        foreach ($line in ($resp.Content -split "`n")) {
+            if (-not $line.Trim()) { continue }
+            try { $m = $line | ConvertFrom-Json } catch { continue }
+            if ($m.event -ne 'message') { continue }
+            if ((([string]$m.message) -replace '[,\s]', '') -match '(\d+)') {
+                $n = [int]$Matches[1]
+                if ($null -eq $best -or $n -gt $best) { $best = $n }
+            }
+        }
+    } catch { Write-GuardLog ('steps poll failed: ' + $_.Exception.Message) }
+    $val = if ($ok) { if ($null -ne $best) { $best } else { 0 } } else { $cached }
+    try { (@{ date = $today; steps = $val; polled = $now.ToString('yyyy-MM-ddTHH:mm:ss') } | ConvertTo-Json -Compress) | Set-Content -Path $f } catch { }
+    return $val
+}
+
 # Returns the program names seen in front during the last ~minute, or $null if the helper is not reporting.
 function Get-FgNames([datetime]$now) {
     try {
@@ -561,6 +594,14 @@ if ($Run) {
     $sch = $c.schedule.$day
     $windows = @($sch.windows)
     $budget = [int]$sch.minutes
+    $stepGoal = 0; $stepsToday = 0; $gate = 'off'
+    if ($c.steps -and $c.steps.goal -and [int]$c.steps.goal -gt 0) {
+        $stepGoal = [int]$c.steps.goal
+        try { $stepsToday = [int](Get-Steps $c $now) } catch { $stepsToday = 0 }
+        if ($c.steps.waive -eq $today) { $gate = 'waived' }
+        elseif ($stepsToday -ge $stepGoal) { $gate = 'open' }
+        else { $gate = 'closed'; $budget = 0 }
+    }
     if ($c.bonus -and $c.bonus.date -eq $today) { $budget += [int]$c.bonus.minutes }
     $lock = [bool]$c.lockdown
 
@@ -573,6 +614,10 @@ if ($Run) {
     $st = if (Test-Path $State) { try { Get-Content $State -Raw | ConvertFrom-Json } catch { $null } } else { $null }
     if (-not $st -or $st.date -ne $today) { $st = [pscustomobject]@{ date = $today; used = 0; budget = $budget } }
     $st.budget = $budget
+    $st | Add-Member -NotePropertyName steps -NotePropertyValue $stepsToday -Force
+    $st | Add-Member -NotePropertyName stepGoal -NotePropertyValue $stepGoal -Force
+    $st | Add-Member -NotePropertyName gate -NotePropertyValue $gate -Force
+    if ($gate -eq 'closed' -and $now.Minute % 30 -eq 0) { Write-GuardLog ('steps gate closed: {0} of {1} steps' -f $stepsToday, $stepGoal) }
     $playAllowed = (-not $lock) -and $inWindow -and ($st.used -lt $budget)
 
     # ---- per-app limits ----
