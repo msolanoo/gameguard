@@ -111,7 +111,9 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     </div>
     <div class="actions">
       <span class="status" id="status" role="status">Loading…</span>
+      <button class="btn" id="reload" type="button">Reload from repo</button>
       <button class="btn" id="copy" type="button">Copy JSON</button>
+      <button class="btn primary" id="publish" type="button">Publish to GitHub</button>
       <button class="btn primary" id="download" type="button" hidden>Download config.json</button>
     </div>
   </header>
@@ -168,6 +170,21 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     <div class="addrow">
       <input type="text" id="newSite" placeholder="domain.com, another.com" aria-label="Domains to add" spellcheck="false">
       <button class="btn" type="button" id="addSite">Add websites</button>
+    </div>
+  </section>
+
+  <section id="ghsec">
+    <h2>GitHub sync</h2>
+    <p class="hint">Rules are read from and published to <code>msolanoo/games</code> (<code>config.json</code>), which the PC pulls every minute. Publishing needs a fine-grained token limited to that one repository with Contents: read and write. It is kept only in this browser. Never put it on the PC.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="ghtoken">GitHub token</label>
+        <input type="password" id="ghtoken" autocomplete="off" spellcheck="false" placeholder="github_pat_…" style="width:280px">
+      </div>
+      <div class="field">
+        <span class="cap">Repo file</span>
+        <span class="note" id="ghinfo">Not loaded yet</span>
+      </div>
     </div>
   </section>
 
@@ -541,18 +558,83 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     }
   });
 
+  /* GitHub sync: repo is the source of truth. Contents API (fresh, CORS-enabled); sha needed to update. */
+  var GH = { repo: "msolanoo/games", path: "config.json", sha: null, loaded: false };
+  var ghUrl = "https://api.github.com/repos/" + GH.repo + "/contents/" + GH.path;
+  var getTok = function () { try { return (localStorage.getItem("gg-token") || "").trim(); } catch (e) { return ""; } };
+  var b64dec = function (s) { var b = atob(s.replace(/\s/g, "")), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new TextDecoder("utf-8").decode(u); };
+  var b64enc = function (s) { var u = new TextEncoder().encode(s), r = ""; for (var i = 0; i < u.length; i++) r += String.fromCharCode(u[i]); return btoa(r); };
+  var ghHead = function () { var h = { Accept: "application/vnd.github+json" }, t = getTok(); if (t) h.Authorization = "Bearer " + t; return h; };
+
+  async function loadRepo(manual) {
+    $("#ghinfo").textContent = "Loading…";
+    try {
+      var r = await fetch(ghUrl + "?ref=main&t=" + Date.now(), { headers: ghHead(), cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var j = await r.json();
+      var text = b64dec(j.content).replace(/^﻿/, "");
+      cfg = normalize(JSON.parse(text));
+      GH.sha = j.sha; GH.loaded = true; dirty = false;
+      try { localStorage.setItem("gg-cfg", JSON.stringify(cfg)); } catch (e) {}
+      renderAll();
+      $("#ghinfo").textContent = "Loaded from repo (" + j.sha.slice(0, 7) + ")";
+      setStatus("Loaded from repo");
+      return true;
+    } catch (e) {
+      GH.loaded = false;
+      $("#ghinfo").textContent = "Could not load repo (" + (e && e.message || "blocked") + "). Using saved copy.";
+      if (manual) setStatus("Repo load failed");
+      return false;
+    }
+  }
+
+  async function publishRepo() {
+    var text = getExport();
+    if (text == null) return;
+    var tok = getTok();
+    if (!tok) { setStatus("Paste a GitHub token first"); $("#ghtoken").focus(); return; }
+    if (!GH.sha) { setStatus("Load from repo first"); return; }
+    if (!confirm("Publish these rules to GitHub? The PC will apply them within a few minutes.")) return;
+    setStatus("Publishing…");
+    try {
+      var r = await fetch(ghUrl, { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, ghHead()),
+        body: JSON.stringify({ message: "Update GameGuard rules from panel", content: b64enc(text + "\n"), sha: GH.sha, branch: "main" }) });
+      var j = await r.json().catch(function () { return {}; });
+      if (r.status === 409 || r.status === 422) { setStatus("Repo changed. Press Reload from repo, then redo your edit."); return; }
+      if (r.status === 401 || r.status === 403 || r.status === 404) { setStatus("Token rejected (needs Contents write on " + GH.repo + ")"); return; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      GH.sha = j.content && j.content.sha;
+      $("#ghinfo").textContent = "Published (" + String(GH.sha || "").slice(0, 7) + ")";
+      setStatus("Published to GitHub");
+    } catch (e) {
+      setStatus("Publish failed: " + (e && e.message || "network blocked") + ". Use Copy JSON.");
+    }
+  }
+
+  $("#reload").addEventListener("click", function () { loadRepo(true); });
+  $("#publish").addEventListener("click", publishRepo);
+  $("#ghtoken").value = getTok() ? "••••••••" : "";
+  $("#ghtoken").addEventListener("focus", function (e) { if (getTok()) e.target.select(); });
+  $("#ghtoken").addEventListener("change", function (e) {
+    var v = e.target.value.trim();
+    if (!v || /^•+$/.test(v)) return;
+    try { localStorage.setItem("gg-token", v); } catch (x) {}
+    e.target.value = "••••••••"; setStatus("Token saved in this browser");
+  });
+
   (async function init() {
     try { var s = localStorage.getItem("gg-cfg"); if (s) cfg = normalize(JSON.parse(s)); } catch (e) {}
     renderAll();
     setStatus("Not synced yet");
+    await loadRepo(false);
     var c = window.claude;
-    if (!c || !c.use) { setStatus("Saved in this browser"); return; }
+    if (!c || !c.use) { setStatus(GH.loaded ? "Loaded from repo" : "Saved in this browser"); return; }
     try { dbc = await c.use("db"); } catch (e) { dbc = null; }
     try { dlc = await c.use("downloads"); } catch (e) { dlc = null; }
     if (dlc) $("#download").hidden = false;
     if (!dbc) { setStatus("Saved in this browser"); return; }
     dbc.doc("settings/config").onSnapshot(function (snap) {
-      if (snap.exists && !dirty && !saving) {
+      if (snap.exists && !dirty && !saving && !GH.loaded) {
         var d = snap.data();
         if (d && d.config) {
           var n = normalize(d.config);
