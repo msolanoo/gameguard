@@ -157,6 +157,45 @@ while ($true) {
 }
 '@
 
+# Popup to the child's desktop via WTSSendMessage (msg.exe does not exist on Windows Home). Non-blocking.
+$MsgCs = @'
+using System;
+using System.Runtime.InteropServices;
+public static class GGMsg {
+    [StructLayout(LayoutKind.Sequential)]
+    struct WTS_SESSION_INFO { public int SessionId; public IntPtr pWinStationName; public int State; }
+    [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSEnumerateSessions(IntPtr h, int r, int v, out IntPtr pp, out int count);
+    [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
+    [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSQuerySessionInformation(IntPtr h, int sid, int cls, out IntPtr buf, out int len);
+    [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool WTSSendMessage(IntPtr h, int sid, string title, int tl, string msg, int ml, int style, int timeout, out int resp, bool wait);
+    public static string Show(string user, string title, string text) {
+        string u = user; int bs = u.LastIndexOf('\\'); if (bs >= 0) u = u.Substring(bs + 1);
+        IntPtr pp; int cnt;
+        if (!WTSEnumerateSessions(IntPtr.Zero, 0, 1, out pp, out cnt)) return "enum failed " + Marshal.GetLastWin32Error();
+        int sid = -1; int sz = Marshal.SizeOf(typeof(WTS_SESSION_INFO));
+        for (int i = 0; i < cnt; i++) {
+            WTS_SESSION_INFO si = (WTS_SESSION_INFO)Marshal.PtrToStructure(new IntPtr(pp.ToInt64() + (long)i * sz), typeof(WTS_SESSION_INFO));
+            IntPtr b; int l; string name = "";
+            if (WTSQuerySessionInformation(IntPtr.Zero, si.SessionId, 5, out b, out l)) { name = Marshal.PtrToStringAnsi(b); WTSFreeMemory(b); }
+            if (name != null && name.Equals(u, StringComparison.OrdinalIgnoreCase) && si.State == 0) sid = si.SessionId;
+        }
+        WTSFreeMemory(pp);
+        if (sid < 0) return "no active session for " + u;
+        int resp;
+        bool ok = WTSSendMessage(IntPtr.Zero, sid, title, title.Length * 2, text, text.Length * 2, 0x40 | 0x40000 | 0x10000, 0, out resp, false);
+        if (!ok) return "WTSSendMessage failed " + Marshal.GetLastWin32Error();
+        return "ok";
+    }
+}
+'@
+function Show-ChildMsg([string]$user, [string]$text) {
+    try {
+        if (-not ('GGMsg' -as [type])) { Add-Type -TypeDefinition $MsgCs -ErrorAction Stop }
+        $r = [GGMsg]::Show($user, 'GameGuard', $text)
+        if ($r -ne 'ok') { Write-GuardLog ('popup: ' + $r) }
+    } catch { try { Write-GuardLog ('popup failed: ' + $_.Exception.Message) } catch { } }
+}
+
 # Starts the helper directly inside the child's logged-in desktop session (guard runs as SYSTEM), so it does not depend on Task Scheduler.
 $FgLaunchCs = @'
 using System;
@@ -745,7 +784,7 @@ if ($Run) {
         $st.apps.$n = [int]$st.apps.$n + 1
         $left = $appLimit[$n] - $st.apps.$n
         if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) {
-            try { msg.exe $c.childUser /TIME:3600 "$n time ends in $left minute(s)." 2>$null } catch { }
+            Show-ChildMsg ([string]$c.childUser) "$n time ends in $left minute(s)."
         }
     }
 
@@ -753,7 +792,7 @@ if ($Run) {
         $st.used++
         $left = $budget - $st.used
         if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) {
-            try { msg.exe $c.childUser /TIME:3600 "Game time ends in $left minute(s). Save your game." 2>$null } catch { }
+            Show-ChildMsg ([string]$c.childUser) "Game time ends in $left minute(s). Save your game."
         }
     }
     $st | ConvertTo-Json -Depth 5 | Set-Content -Path $State
@@ -764,7 +803,7 @@ if ($Run) {
         try {
             $txt = (Get-Content -Path $pf -Raw).Trim()
             Remove-Item -Path $pf -Force
-            if ($txt) { msg.exe $c.childUser /TIME:3600 "$txt" 2>$null }
+            if ($txt) { Show-ChildMsg ([string]$c.childUser) $txt }
         } catch { }
     }
 
