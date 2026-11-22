@@ -36,7 +36,7 @@ So the repo copy is the source of truth for rules; the PC copy is a synced cache
 - `childUser`: account name.
 - `lockdown`: bool, blocks every listed app and site.
 - `bonus`: `{date, minutes}` extra minutes for a date.
-- `schedule`: per weekday `{minutes, windows[]}` (windows like 17:00-21:30).
+- `schedule`: per weekday `{minutes, windows[]}` (windows like 1:00-12:30).
 - `apps[]`: `name`, `match` (process names), `paths` (globs), `mode` (`scheduled`/`always`), `activeOnly`, `limit {weekday, weekend}`.
 - `sites[]`: `{domain, mode}`.
 
