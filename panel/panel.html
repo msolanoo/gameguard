@@ -234,21 +234,16 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     schedule: {
       mon: wk(["17:00-18:30"], 60), tue: wk(["17:00-18:30"], 60), wed: wk(["17:00-18:30"], 60),
       thu: wk(["17:00-18:30"], 60), fri: wk(["17:00-19:00"], 90),
-      sat: wk(["10:00-12:00", "14:00-16:00"], 120), sun: wk(["10:00-12:00", "14:00-16:00"], 120)
+      sun: wk(["10:00-12:00", "14:00-16:00"], 120)
     },
     apps: [
       app("Steam", ["steam", "steamwebhelper"], ["*\\steamapps\\common\\*"]),
       app("Epic Games", ["epicgameslauncher", "epicwebhelper"], ["*\\Epic Games\\*"]),
-      app("Roblox", ["robloxplayerbeta", "robloxstudiobeta"], ["*\\Roblox\\Versions\\*"]),
-      app("Riot / Valorant / League", ["riotclientservices", "riotclientux", "valorant-win64-shipping", "leagueclient"], ["*\\Riot Games\\*"]),
-      app("Battle.net / Blizzard", ["battle.net"], ["*\\Battle.net\\*", "*\\Blizzard Entertainment\\*"]),
-      app("Minecraft", ["minecraftlauncher", "minecraft"], ["*\\.minecraft\\*"]),
       app("EA / Ubisoft / GOG", ["eadesktop", "origin", "ubisoftconnect", "upc", "galaxyclient"], ["*\\EA Games\\*", "*\\Ubisoft\\*", "*\\GOG Galaxy\\Games\\*"]),
       app("Xbox app games", ["xboxpcapp"], ["*\\XboxGames\\*"]),
-      app("Discord", ["discord", "discordptb", "discordcanary"], ["*\\Discord\\app-*", "*\\DiscordPTB\\*", "*\\DiscordCanary\\*"]),
       { name: "Web browsers", match: ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "arc"], paths: ["*\\Tor Browser\\*"], mode: "scheduled", activeOnly: true, limit: { weekday: 90, weekend: 120 } }
     ],
-    sites: ["roblox.com","epicgames.com","fortnite.com","store.steampowered.com","steamcommunity.com","twitch.tv","poki.com","crazygames.com","miniclip.com","y8.com","kongregate.com","itch.io","discord.com","discord.gg","discordapp.com","discordapp.net","discord.media"].map(site)
+    sites: ["epicgames.com","fortnite.com","store.steampowered.com","steamcommunity.com","twitch.tv","poki.com","crazygames.com","miniclip.com","y8.com","kongregate.com","itch.io","].map(site)
   };
 
   var cfg = clone(DEFAULT), dbc = null, dlc = null, dirty = false, saving = false, saveTimer = null, rows = [];
