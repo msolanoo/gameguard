@@ -109,7 +109,7 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
       <h1>GameGuard Panel</h1>
       <div class="sub" id="sub">rules for (set a username)</div>
     </div>
-    <div class="actions">
+    <div class="actions">https://www.etix.com/ticket/v/16836/celebrity-theatre-parking
       <span class="status" id="status" role="status">Loading…</span>
       <button class="btn" id="reload" type="button">Reload from repo</button>
       <button class="btn" id="copy" type="button">Copy JSON</button>
@@ -232,16 +232,16 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
   var DEFAULT = {
     childUser: "", lockdown: false, bonus: { date: "", minutes: 0 },
     schedule: {
-      mon: wk(["17:00-18:30"], 60), tue: wk(["17:00-18:30"], 60), wed: wk(["17:00-18:30"], 60),
-      thu: wk(["17:00-18:30"], 60), fri: wk(["17:00-19:00"], 90),
-      sun: wk(["10:00-12:00", "14:00-16:00"], 120)
+      mon: wk(["17:00-18:30"], 1000), tue: wk(["17:00-18:30"], 1000), wed: wk(["17:00-18:30"], 1000),
+      thu: wk(["17:00-18:30"], 1000), fri: wk(["17:00-19:00"], 1000),sat: wk(["1:00-12:59"] 1000),
+      sun: wk(["10:00-12:00", "14:00-16:00"], 1000)
     },
     apps: [
       app("Steam", ["steam", "steamwebhelper"], ["*\\steamapps\\common\\*"]),
       app("Epic Games", ["epicgameslauncher", "epicwebhelper"], ["*\\Epic Games\\*"]),
       app("EA / Ubisoft / GOG", ["eadesktop", "origin", "ubisoftconnect", "upc", "galaxyclient"], ["*\\EA Games\\*", "*\\Ubisoft\\*", "*\\GOG Galaxy\\Games\\*"]),
       app("Xbox app games", ["xboxpcapp"], ["*\\XboxGames\\*"]),
-      { name: "Web browsers", match: ["chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "arc"], paths: ["*\\Tor Browser\\*"], mode: "scheduled", activeOnly: true, limit: { weekday: 90, weekend: 120 } }
+      { name: "Web browsers", match: ["chrome", "firefox", "brave", "opera", "vivaldi", "iexplore", "chromium", "waterfox", "librewolf", "arc"], paths: ["*\\Tor Browser\\*"], mode: "scheduled", activeOnly: true, limit: { weekday: 90, weekend: 120 } }
     ],
     sites: ["epicgames.com","fortnite.com","store.steampowered.com","steamcommunity.com","twitch.tv","poki.com","crazygames.com","miniclip.com","y8.com","kongregate.com","itch.io","].map(site)
   };
