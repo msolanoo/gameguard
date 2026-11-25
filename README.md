@@ -50,3 +50,7 @@ Read with `utf-8-sig`; the PC copy may have a BOM.
 
 - Panel exports JSON only; the 'Update GameGuard rules from panel' commits to `games` are made outside the panel. Decide whether to automate that.
 - Unattended report refresh (PC push of logs, or connect the folder to the Claude app).
+
+## Watchdog
+
+`GameGuardWatch.ps1` runs every 5 minutes as a scheduled task under the parent's Windows account (not the child's). It checks `msolanoo/games` config.json for strange changes (huge minutes, removed apps/sites, bad windows). If found it sends an ntfy push, restores the last good rules to GitHub and the PC. The ntfy topic lives in `topic.txt` next to the script and is not in this repo.
