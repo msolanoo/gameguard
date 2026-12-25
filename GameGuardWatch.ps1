@@ -13,9 +13,9 @@ $PcCfg  = 'C:\ProgramData\GameGuard\config.json'
 $Topic  = (Get-Content (Join-Path $Root 'topic.txt') -Raw).Trim()
 
 # Limits that count as strange. Raise them here if you really need more.
-$MaxDayMinutes = 360
-$MaxBonus      = 240
-$MaxAppMinutes = 480
+$MaxDayMinutes = 720
+$MaxBonus      = 720
+$MaxAppMinutes = 720
 
 function Log([string]$m) {
     try {
