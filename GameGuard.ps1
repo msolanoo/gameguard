@@ -609,7 +609,7 @@ if ($Run) {
                 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
                 $sep = if ($url.Contains('?')) { '&' } else { '?' }
                 $resp = Invoke-WebRequest -Uri ($url + $sep + 'cb=' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) -UseBasicParsing -TimeoutSec 15
-                $text = ([string]$resp.Content).TrimStart([char]0xFEFF)
+                $text = $(if ($resp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($resp.Content) } else { [string]$resp.Content }).TrimStart([char]0xFEFF)
                 $remote = $text | ConvertFrom-Json
                 if ($remote.childUser -and $remote.schedule) {     # ignore anything that is not a valid config
                     $new = $remote | ConvertTo-Json -Depth 10 -Compress

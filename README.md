@@ -16,20 +16,20 @@ Enforces play windows, a daily minute budget, and app/site blocking.
 
 Install / manage (elevated PowerShell): `.\GameGuard.ps1 -Install | -Uninstall | -Status | -SetSync "<raw url>"`.
 
-## Data flow
+## Data flow (since 2026-12-26)
 
 ```
-control panel --commits--> public repo msolanoo/games (config.json only)
+Apps Script web app (apps-script/, "Only myself") --> gameguard-config.json in the parent's Google Drive
         |
-        v  (PC pulls raw URL from sync.txt every minute)
-C:\ProgramData\GameGuard\config.json  --> GameGuard.ps1 --> usage.log, web.jsonl, state.json, guard.log
-        |
-        v  summarize.py usage.log web.jsonl OUTDIR
-report artifact (docs d-YYYY-MM-DD, meta, today)
+        v  (PC pulls the Drive download link from sync.txt every minute)
+C:\ProgramData\GameGuard\config.json  --> GameGuard.ps1
 ```
 
-The public `msolanoo/games` repo holds **only** `config.json`; the PC's `sync.txt` points at its raw URL.
-So the repo copy is the source of truth for rules; the PC copy is a synced cache.
+Drive is the source of truth; the PC copy is a synced cache. Anyone with the link can read the file,
+so keep the link off the child's account. To deploy the panel, paste `Code.gs` and `index.html` into a
+script.google.com project and deploy as a web app (after any change: new version).
+
+The earlier GitHub source (`msolanoo/games`) and the watchdog are retired. `panel/` is historical.
 
 ## config.json schema
 
@@ -50,7 +50,3 @@ Read with `utf-8-sig`; the PC copy may have a BOM.
 
 - Panel exports JSON only; the 'Update GameGuard rules from panel' commits to `games` are made outside the panel. Decide whether to automate that.
 - Unattended report refresh (PC push of logs, or connect the folder to the Claude app).
-
-## Watchdog
-
-`GameGuardWatch.ps1` runs every 5 minutes as a scheduled task under the parent's Windows account (not the child's). It checks `msolanoo/games` config.json for strange changes (huge minutes, removed apps/sites, bad windows). If found it sends an ntfy push, restores the last good rules to GitHub and the PC. The ntfy topic lives in `topic.txt` next to the script and is not in this repo.
