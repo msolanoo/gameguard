@@ -143,6 +143,10 @@ function Send-NewProgramAlerts($procs, $c) {
         }
         if ($byName) { continue }
         $names += $name
+        if (-not $byPath) {
+            $desc = ''; try { if ($p.Path) { $desc = [string][Diagnostics.FileVersionInfo]::GetVersionInfo($p.Path).FileDescription } } catch { }
+            Add-NewProgram $name $desc
+        }
         $lines += $name + $(if ($byPath) { " (covered by $byPath)" } else { ' (NOT in your rules)' })
     }
     if (-not $names.Count) { return }
@@ -151,6 +155,33 @@ function Send-NewProgramAlerts($procs, $c) {
     Invoke-RestMethod -Method Post -Uri "https://ntfy.sh/$topic" -Headers @{ Title = 'GameGuard: new program' } -Body ($lines -join "`n") -TimeoutSec 10 | Out-Null
     Add-Content -Path $knownFile -Value $names     # only after the alert went out, so a failed send is retried
     Write-GuardLog ('new program alert: ' + ($lines -join '; '))
+}
+
+# The panel's "new programs" list. Kept in new-programs.json and published to a second ntfy topic
+# (<topic>-list, not the one the phone follows) when it changes and every 6 hours, because ntfy
+# keeps messages only about 12 hours.
+function Read-NewPrograms {
+    $f = Join-Path $Dir 'new-programs.json'
+    if (Test-Path $f) { foreach ($e in (Get-Content $f -Raw | ConvertFrom-Json)) { if ($e.n) { $e } } }
+}
+function Add-NewProgram([string]$name, [string]$desc) {
+    $list = @(Read-NewPrograms | Where-Object { $_.n -ne $name })
+    $list += [pscustomobject]@{ n = $name; d = (Limit-Text $desc 60); t = (Get-Date).ToString('yyyy-MM-dd') }
+    $list = @($list | Select-Object -Last 25)
+    ConvertTo-Json -InputObject $list -Compress | Set-Content -Path (Join-Path $Dir 'new-programs.json') -Encoding UTF8
+}
+function Publish-NewPrograms($c) {
+    $topicFile = Join-Path $Dir 'alert-topic.txt'
+    if (-not (Test-Path $topicFile)) { return }
+    $have = @($c.apps | ForEach-Object { $_.match })
+    $open = @(Read-NewPrograms | Where-Object { $have -notcontains $_.n.ToLower() })
+    $body = '{"programs":' + $(if ($open.Count) { ConvertTo-Json -InputObject $open -Compress } else { '[]' }) + '}'
+    $sentFile = Join-Path $Dir 'new-programs-sent.txt'
+    if ((Test-Path $sentFile) -and ((Get-Content $sentFile -Raw).Trim() -eq $body) -and (Get-Item $sentFile).LastWriteTime -gt (Get-Date).AddHours(-6)) { return }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $topic = (Get-Content $topicFile -Raw).Trim()
+    Invoke-RestMethod -Method Post -Uri "https://ntfy.sh/$topic-list" -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 10 | Out-Null
+    Set-Content -Path $sentFile -Value $body -Encoding UTF8
 }
 
 # ---- foreground reporter ----
@@ -860,6 +891,7 @@ if ($Run) {
     $killedIds = @($kill | ForEach-Object { if ($_.P) { $_.P.Id } else { $_.Id } })
     try { Write-UsageLog $procs $c $now $killedIds $limitedRunning } catch { Write-GuardLog ('usage log failed: ' + $_.Exception.Message) }
     try { Send-NewProgramAlerts $procs $c } catch { Write-GuardLog ('new program alert failed: ' + $_.Exception.Message) }
+    try { Publish-NewPrograms $c } catch { Write-GuardLog ('new program list failed: ' + $_.Exception.Message) }
     try { Invoke-WebHarvest $c $now } catch { Write-GuardLog ('web log failed: ' + $_.Exception.Message) }
     exit
 }

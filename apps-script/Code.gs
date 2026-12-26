@@ -60,3 +60,16 @@ function addExtra(date, minutes) {
     lock.releaseLock();
   }
 }
+
+// The alert channel name is a secret, so it is stored in the script, not in the code or the rules file.
+function getAlertTopic() {
+  rulesFile_();
+  return PropertiesService.getScriptProperties().getProperty('ALERT_TOPIC') || '';
+}
+
+function setAlertTopic(topic) {
+  rulesFile_();
+  if (!/^[A-Za-z0-9_-]{8,60}$/.test(topic)) throw new Error('that is not a channel name');
+  PropertiesService.getScriptProperties().setProperty('ALERT_TOPIC', topic);
+  return topic;
+}

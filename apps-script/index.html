@@ -155,6 +155,20 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     </div>
   </section>
 
+  <section id="newsec">
+    <h2>New programs on his PC</h2>
+    <p class="hint">Programs the guard had not seen before and that your rules do not cover. Add the games, then press Save to PC.</p>
+    <div class="addrow">
+      <button class="btn" type="button" id="loadNew">Load new programs</button>
+    </div>
+    <div class="addrow" id="topicRow" hidden>
+      <input type="text" id="topic" placeholder="alert channel name from your phone (gg-alert-…)" aria-label="Alert channel name" spellcheck="false" autocomplete="off">
+      <button class="btn" type="button" id="saveTopic">Save channel</button>
+    </div>
+    <p class="note" id="newInfo"></p>
+    <div id="newList"></div>
+  </section>
+
   <section id="appsec">
     <h2>Apps</h2>
     <p class="hint">Scheduled apps follow the weekly schedule. Always-blocked apps never run. Use the process name from Task Manager (Details tab, without .exe). Path patterns catch every game installed in a launcher's folder. Give an app its own weekday or weekend minutes to take it off the shared budget; leave it blank to share. Every app still follows the play windows.</p>
@@ -568,6 +582,58 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
       setStatus(live ? "Saved" : "Saved (demo, this browser only)");
     } catch (e) { setStatus("Not saved: " + ((e && e.message) || "error")); }
   }
+  /* ---- new programs: the PC publishes its list to <alert channel>-list on ntfy.sh ---- */
+  var hidden = [];
+  try { hidden = JSON.parse(localStorage.getItem("gg-hidden") || "[]"); } catch (e) {}
+  function info(t) { $("#newInfo").textContent = t; }
+  async function getTopic() {
+    return live ? await server("getAlertTopic") : localStorage.getItem("gg-demo-topic") || "";
+  }
+  function showPrograms(list) {
+    var box = $("#newList"); box.textContent = "";
+    var open = list.filter(function (x) {
+      var n = String(x.n).toLowerCase();
+      return hidden.indexOf(n) < 0 && !cfg.apps.some(function (a) { return a.match.indexOf(n) >= 0; });
+    });
+    open.forEach(function (x) {
+      var n = String(x.n).toLowerCase(), label = String(x.d || x.n);
+      var row = el("div", { class: "addrow" });
+      function add(mode) {
+        cfg.apps.push({ name: label, match: [n], paths: [], mode: mode, limit: { weekday: null, weekend: null } });
+        renderApps(); queueSave(); row.remove();
+        info(label + " added. Press Save to PC to apply.");
+      }
+      row.append(el("span", {}, el("strong", {}, label), " ", el("span", { class: "note" }, x.n + ", first seen " + x.t)),
+        el("button", { class: "btn small", type: "button", onclick: function () { add("scheduled"); } }, "Follow schedule"),
+        el("button", { class: "btn small", type: "button", onclick: function () { add("always"); } }, "Always block"),
+        el("button", { class: "btn small", type: "button", onclick: function () {
+          hidden.push(n); try { localStorage.setItem("gg-hidden", JSON.stringify(hidden)); } catch (e) {} row.remove(); } }, "Hide"));
+      box.append(row);
+    });
+    info(open.length ? open.length + " to review." : "Nothing new to add.");
+  }
+  async function loadNew() {
+    info("Loading…");
+    try {
+      var topic = await getTopic();
+      $("#topicRow").hidden = !!topic;
+      if (!topic) { info("Enter your alert channel name once."); return; }
+      var r = await fetch("https://ntfy.sh/" + encodeURIComponent(topic + "-list") + "/json?poll=1&since=12h", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var last = (await r.text()).split("\n").filter(Boolean).map(JSON.parse).filter(function (m) { return m.event === "message"; }).pop();
+      if (!last) { info("Nothing from the PC in the last 12 hours. It reports while it is switched on."); return; }
+      showPrograms(JSON.parse(last.message).programs);
+    } catch (e) { info("Could not load: " + ((e && e.message) || "error")); }
+  }
+  $("#loadNew").addEventListener("click", loadNew);
+  $("#saveTopic").addEventListener("click", async function () {
+    var t = $("#topic").value.trim();
+    try {
+      if (live) await server("setAlertTopic", t); else localStorage.setItem("gg-demo-topic", t);
+      loadNew();
+    } catch (e) { info("Not saved: " + ((e && e.message) || "error")); }
+  });
+
   $("#save").addEventListener("click", save);
   $("#discard").addEventListener("click", function () { adopt(saved); setStatus("Changes discarded"); });
   $("#importJson").addEventListener("click", function () { importText($("#raw").value, "Loaded. Check it, then press Save to PC."); });
