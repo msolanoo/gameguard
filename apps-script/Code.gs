@@ -12,12 +12,22 @@ function rulesFile_() {
   var id = props.getProperty('FILE_ID');
   if (id) {
     var found = DriveApp.getFileById(id);
-    if (!found.isTrashed()) return found;
+    if (found.isTrashed()) throw new Error('The rules file is in the Drive bin. Restore it.');
+    requireEditor_(found);
+    return found;
   }
   var file = DriveApp.createFile('gameguard-config.json', '', MimeType.PLAIN_TEXT);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   props.setProperty('FILE_ID', file.getId());
   return file;
+}
+
+// Only the owner and people the file is shared with as Editor may see or change the rules.
+function requireEditor_(file) {
+  var access = file.getAccess(Session.getEffectiveUser());
+  if (access !== DriveApp.Permission.OWNER && access !== DriveApp.Permission.EDIT) {
+    throw new Error('This account is not allowed to use GameGuard.');
+  }
 }
 
 function loadRules() {
@@ -33,4 +43,20 @@ function saveRules(json) {
   if (!c.childUser || !c.schedule || !c.apps) throw new Error('incomplete rules');
   rulesFile_().setContent(json);
   return loadRules();
+}
+
+// Adds (or with 0, clears) extra minutes for one day, on top of whatever is stored now,
+// so a page that has been open for a while cannot undo someone else's change.
+function addExtra(date, minutes) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var c = JSON.parse(rulesFile_().getBlob().getDataAsString('UTF-8'));
+    var have = c.bonus && c.bonus.date === date ? Number(c.bonus.minutes) || 0 : 0;
+    var total = minutes ? have + Number(minutes) : 0;
+    c.bonus = total ? { date: date, minutes: total } : { date: '', minutes: 0 };
+    return saveRules(JSON.stringify(c, null, 2));
+  } finally {
+    lock.releaseLock();
+  }
 }

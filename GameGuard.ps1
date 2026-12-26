@@ -672,7 +672,9 @@ if ($Run) {
         elseif ($stepsToday -ge $stepGoal) { $gate = 'open' }
         else { $gate = 'closed'; $budget = 0 }
     }
-    if ($c.bonus -and $c.bonus.date -eq $today) { $budget += [int]$c.bonus.minutes }
+    # Extra time: minutes added for today only. Used only when the normal rules would block, and overrides them.
+    $extra = 0
+    if ($c.bonus -and $c.bonus.date -eq $today) { $extra = [int]$c.bonus.minutes }
     $lock = [bool]$c.lockdown
 
     $inWindow = $false
@@ -684,6 +686,9 @@ if ($Run) {
     $st = if (Test-Path $State) { try { Get-Content $State -Raw | ConvertFrom-Json } catch { $null } } else { $null }
     if (-not $st -or $st.date -ne $today) { $st = [pscustomobject]@{ date = $today; used = 0; budget = $budget } }
     $st.budget = $budget
+    if (-not $st.PSObject.Properties['extraUsed']) { $st | Add-Member -NotePropertyName extraUsed -NotePropertyValue 0 }
+    if ([int]$st.extraUsed -gt $extra) { $st.extraUsed = $extra }    # extra time was cleared
+    $hasExtra = (-not $lock) -and ([int]$st.extraUsed -lt $extra)
     $st | Add-Member -NotePropertyName steps -NotePropertyValue $stepsToday -Force
     $st | Add-Member -NotePropertyName stepGoal -NotePropertyValue $stepGoal -Force
     $st | Add-Member -NotePropertyName gate -NotePropertyValue $gate -Force
@@ -714,8 +719,8 @@ if ($Run) {
     # ---- websites ----
     # A site with "follows": "<app name>" is blocked exactly when that app's limit is used up.
     $blocked = @(foreach ($s in @($c.sites)) {
-            if ($s.follows -and $appLimit.ContainsKey($s.follows)) { if (-not $appAllowed[$s.follows]) { $s.domain } }
-            elseif ($lock -or $s.mode -eq 'always' -or -not $inWindow) { $s.domain }
+            if ($s.follows -and $appLimit.ContainsKey($s.follows)) { if (-not $appAllowed[$s.follows] -and -not $hasExtra) { $s.domain } }
+            elseif ($lock -or $s.mode -eq 'always' -or (-not $inWindow -and -not $hasExtra)) { $s.domain }
         })
     Update-HostsBlock $blocked
 
@@ -789,7 +794,7 @@ if ($Run) {
             if ($procs -and $now.Minute % 30 -eq 0) { Write-GuardLog 'foreground helper not reporting; activeOnly apps not counted' }
         }
     }
-    $kill = @(); $scheduledRunning = $false; $limitedRunning = @{}
+    $kill = @(); $scheduledRunning = $false; $limitedRunning = @{}; $usingExtra = $false
     foreach ($p in $procs) {
         if ($p.ProcessName -in 'wallpaper32', 'wallpaper64', 'webwallpaper32', 'ui32', 'wallpaperservice32') { continue }  # Wallpaper Engine lives under steamapps; never kill it
         foreach ($app in @($c.apps)) {
@@ -802,9 +807,12 @@ if ($Run) {
                         if (-not $app.activeOnly) { $limitedRunning[$app.name] = $true }
                         elseif ($fgNames -and (@($app.match) | Where-Object { $fgNames -contains $_ })) { $limitedRunning[$app.name] = $true }
                     }
+                    elseif ($hasExtra) {
+                        if (-not $app.activeOnly -or ($fgNames -and (@($app.match) | Where-Object { $fgNames -contains $_ }))) { $usingExtra = $true }
+                    }
                     else { $kill += $p }
                 }
-                elseif (-not $playAllowed) { $kill += $p }
+                elseif (-not $playAllowed) { if ($hasExtra) { $usingExtra = $true } else { $kill += $p } }
                 else { $scheduledRunning = $true }
                 break
             }
@@ -814,7 +822,7 @@ if ($Run) {
     foreach ($n in $limitedRunning.Keys) {
         $st.apps.$n = [int]$st.apps.$n + 1
         $left = $appLimit[$n] - $st.apps.$n
-        if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) {
+        if (-not $hasExtra -and ($left -eq 10 -or $left -eq 5 -or $left -eq 1)) {
             Show-ChildMsg ([string]$c.childUser) "$n time ends in $left minute(s)."
         }
     }
@@ -822,9 +830,14 @@ if ($Run) {
     if ($scheduledRunning) {
         $st.used++
         $left = $budget - $st.used
-        if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) {
+        if (-not $hasExtra -and ($left -eq 10 -or $left -eq 5 -or $left -eq 1)) {
             Show-ChildMsg ([string]$c.childUser) "Game time ends in $left minute(s). Save your game."
         }
+    }
+    if ($usingExtra) {
+        $st.extraUsed = [int]$st.extraUsed + 1
+        $left = $extra - $st.extraUsed
+        if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) { Show-ChildMsg ([string]$c.childUser) "Extra time ends in $left minute(s)." }
     }
     $st | ConvertTo-Json -Depth 5 | Set-Content -Path $State
 

@@ -332,7 +332,7 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     $("#total").textContent = "Week total: " + fmtH(total);
     $("#sub").textContent = "rules for " + (cfg.childUser.trim() || "(set a username)");
     var b = cfg.bonus.date === todayStr() ? cfg.bonus.minutes : 0;
-    $("#bonusNote").textContent = b ? "+" + b + " min added for " + todayStr() + ". Press Save to PC to apply." : "No extra time added today.";
+    $("#bonusNote").textContent = b ? "+" + b + " min extra today. Overrides the schedule and limits, and ends at midnight." : "No extra time added today. These buttons save right away.";
     if (document.activeElement !== $("#raw")) $("#raw").value = JSON.stringify(exportObj(), null, 2);
     var probs = validate(), bn = $("#banner");
     bn.classList.toggle("on", probs.length > 0);
@@ -451,14 +451,26 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
   $("#childUser").addEventListener("input", function (e) { cfg.childUser = e.target.value; queueSave(); });
   $("#lockdown").addEventListener("change", function (e) { cfg.lockdown = e.target.checked; queueSave(); });
   document.querySelectorAll("[data-bonus]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var add = Number(b.getAttribute("data-bonus"));
-      if (cfg.bonus.date !== todayStr()) cfg.bonus = { date: todayStr(), minutes: 0 };
-      cfg.bonus.minutes = add === 0 ? 0 : cfg.bonus.minutes + add;
-      if (!cfg.bonus.minutes) cfg.bonus = { date: "", minutes: 0 };
-      queueSave();
-    });
+    b.addEventListener("click", function () { extraTime(Number(b.getAttribute("data-bonus"))); });
   });
+  function bumpExtra(add) {
+    if (cfg.bonus.date !== todayStr()) cfg.bonus = { date: todayStr(), minutes: 0 };
+    cfg.bonus.minutes = add === 0 ? 0 : cfg.bonus.minutes + add;
+    if (!cfg.bonus.minutes) cfg.bonus = { date: "", minutes: 0 };
+  }
+  // Saves at once. With other unsaved edits on the page it only joins them, so nothing is saved by surprise.
+  var extraBusy = false;
+  async function extraTime(add) {
+    if (dirty || !saved) { bumpExtra(add); queueSave(); return; }
+    if (extraBusy) return;
+    extraBusy = true; setStatus("Saving\u2026");
+    try {
+      if (live) adopt(JSON.parse((await server("addExtra", [todayStr(), add])).json));
+      else { bumpExtra(add); localStorage.setItem("gg-demo", JSON.stringify(exportObj())); adopt(cfg); }
+      setStatus(add ? "Extra time saved" : "Extra time cleared");
+    } catch (e) { setStatus("Not saved: " + ((e && e.message) || "error")); }
+    extraBusy = false;
+  }
   $("#copyWeek").addEventListener("click", function () {
     ["tue", "wed", "thu", "fri"].forEach(function (k) { cfg.schedule[k] = clone(cfg.schedule.mon); });
     renderSchedule(); queueSave();
@@ -492,7 +504,7 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
   function server(name, arg) {
     return new Promise(function (ok, no) {
       var r = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
-      if (arg === undefined) r[name](); else r[name](arg);
+      r[name].apply(r, arg === undefined ? [] : [].concat(arg));
     });
   }
   function markDirty() {
