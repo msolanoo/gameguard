@@ -122,6 +122,37 @@ function Limit-Text([string]$s, [int]$n) {
     return $s
 }
 
+# ---- new-program alerts ----
+# The first time a program the guard has never seen runs on the child's account, send its name to the
+# parent's phone (ntfy). On only when alert-topic.txt and known-programs.txt exist. Alerts, never blocks.
+function Send-NewProgramAlerts($procs, $c) {
+    $topicFile = Join-Path $Dir 'alert-topic.txt'
+    $knownFile = Join-Path $Dir 'known-programs.txt'
+    if (-not (Test-Path $topicFile) -or -not (Test-Path $knownFile)) { return }
+    $known = @{}; foreach ($n in Get-Content $knownFile) { $known[$n.ToLower()] = $true }
+    $names = @(); $lines = @()
+    foreach ($p in $procs) {
+        $name = [string]$p.ProcessName
+        if (-not $name -or $known[$name.ToLower()] -or $names -contains $name) { continue }
+        if ($name -in $NoiseApps -or $name -match 'crash' -or ($p.Path -and $p.Path -like "$env:windir\*")) { continue }
+        $byName = $false; $byPath = $null
+        foreach ($app in @($c.apps)) {
+            if (@($app.match) -contains $name.ToLower()) { $byName = $true; break }
+            if ($p.Path) { foreach ($pat in @($app.paths)) { if ($p.Path -like $pat) { $byPath = $app.name; break } } }
+            if ($byPath) { break }
+        }
+        if ($byName) { continue }
+        $names += $name
+        $lines += $name + $(if ($byPath) { " (covered by $byPath)" } else { ' (NOT in your rules)' })
+    }
+    if (-not $names.Count) { return }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $topic = (Get-Content $topicFile -Raw).Trim()
+    Invoke-RestMethod -Method Post -Uri "https://ntfy.sh/$topic" -Headers @{ Title = 'GameGuard: new program' } -Body ($lines -join "`n") -TimeoutSec 10 | Out-Null
+    Add-Content -Path $knownFile -Value $names     # only after the alert went out, so a failed send is retried
+    Write-GuardLog ('new program alert: ' + ($lines -join '; '))
+}
+
 # ---- foreground reporter ----
 # The guard runs as SYSTEM and cannot see the child's windows. A tiny helper runs inside the child's own
 # session and writes which program is in front (last ~60 s) to fg\fg.json. Apps with "activeOnly": true
@@ -815,6 +846,7 @@ if ($Run) {
     # ---- activity log (never allowed to affect blocking) ----
     $killedIds = @($kill | ForEach-Object { if ($_.P) { $_.P.Id } else { $_.Id } })
     try { Write-UsageLog $procs $c $now $killedIds $limitedRunning } catch { Write-GuardLog ('usage log failed: ' + $_.Exception.Message) }
+    try { Send-NewProgramAlerts $procs $c } catch { Write-GuardLog ('new program alert failed: ' + $_.Exception.Message) }
     try { Invoke-WebHarvest $c $now } catch { Write-GuardLog ('web log failed: ' + $_.Exception.Message) }
     exit
 }

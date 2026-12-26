@@ -50,3 +50,10 @@ Read with `utf-8-sig`; the PC copy may have a BOM.
 
 - Panel exports JSON only; the 'Update GameGuard rules from panel' commits to `games` are made outside the panel. Decide whether to automate that.
 - Unattended report refresh (PC push of logs, or connect the folder to the Claude app).
+
+## New-program alerts
+
+The first time a program not in `known-programs.txt` runs on the child's account, the guard sends its
+name to the parent's phone through ntfy (topic in `alert-topic.txt`). Both files live only in
+`C:\ProgramData\GameGuard\`. Delete `alert-topic.txt` to turn alerts off. Alerts never block anything.
+
