@@ -3,8 +3,6 @@
 Home parental control for one Windows user account (child account `child` on PC `ChildPC`).
 Enforces play windows, a daily minute budget, and app/site blocking.
 
-**Keep this repo private.** It documents how enforcement works.
-
 ## Files
 
 | File | Purpose |
