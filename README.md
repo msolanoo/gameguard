@@ -1,5 +1,7 @@
 # GameGuard
 
+[![CI](https://github.com/msolanoo/gameguard/actions/workflows/ci.yml/badge.svg)](https://github.com/msolanoo/gameguard/actions/workflows/ci.yml)
+
 Parental control for gaming time on a Windows PC, built from a PowerShell script and a free Google Apps Script panel.
 
 ## Why
@@ -11,6 +13,8 @@ The goals:
 - **Discipline:** clear play hours and a daily time budget that apply the same way every day.
 - **Flexibility:** different rules per weekday, extra minutes when earned, and instant lockdown when needed.
 - **Peace of mind:** the rules enforce themselves, so parents don't have to watch the clock or argue about it.
+
+![The GameGuard parent panel](docs/panel.png)
 
 ## What it does
 
@@ -144,3 +148,21 @@ This removes the task and site blocks. Files and logs stay in the folder, and th
 | `fgreport.ps1` | Foreground-window helper (the installed script writes its own copy). |
 | `summarize.py` | Turns the logs into per-day summaries. |
 | `panel/` | Earlier version of the panel, kept for reference. |
+
+## Development
+
+Run the checks locally (the same ones run on every push):
+
+```powershell
+python -m unittest discover -s tests -v
+powershell -ExecutionPolicy Bypass -File tests\check_scripts.ps1
+node tests/check_panel.js
+```
+
+## Security
+
+See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

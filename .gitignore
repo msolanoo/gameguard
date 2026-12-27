@@ -6,3 +6,15 @@ webstate.json
 sync.txt
 fg/
 tmp/
+
+# Local rules, secrets and runtime data
+config.json
+gameguard-config.json
+alert-topic.txt
+known-programs.txt
+new-programs*.json
+new-programs*.txt
+usage.log*
+web.jsonl*
+.env
+__pycache__/
