@@ -32,31 +32,23 @@ $DefaultConfigJson = @'
   "lockdown": false,
   "bonus": { "date": "", "minutes": 0 },
   "schedule": {
-    "mon": { "windows": ["17:00-18:30"], "minutes": 60 },
-    "tue": { "windows": ["17:00-18:30"], "minutes": 60 },
-    "wed": { "windows": ["17:00-18:30"], "minutes": 60 },
-    "thu": { "windows": ["17:00-18:30"], "minutes": 60 },
-    "fri": { "windows": ["17:00-19:00"], "minutes": 90 },
-    "sat": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 120 },
-    "sun": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 360 }
+    "mon": { "windows": ["11:00-20:30"], "minutes": 600 },
+    "tue": { "windows": ["11:00-20:30"], "minutes": 600 },
+    "thu": { "windows": ["11:00-20:30"], "minutes": 600 },
+    "fri": { "windows": ["11:00-19:00"], "minutes": 600 },
+    "sat": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 600 },
+    "sun": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 600 }
   },
   "apps": [
-    { "name": "Steam", "match": ["steam", "steamwebhelper"], "paths": ["*\\steamapps\\common\\*"], "mode": "scheduled" },
     { "name": "Epic Games", "match": ["epicgameslauncher", "epicwebhelper"], "paths": ["*\\Epic Games\\*"], "mode": "scheduled" },
-    { "name": "Roblox", "match": ["robloxplayerbeta", "robloxstudiobeta"], "paths": ["*\\Roblox\\Versions\\*"], "mode": "scheduled" },
-    { "name": "Riot / Valorant / League", "match": ["riotclientservices", "riotclientux", "valorant-win64-shipping", "leagueclient"], "paths": ["*\\Riot Games\\*"], "mode": "scheduled" },
     { "name": "Battle.net / Blizzard", "match": ["battle.net"], "paths": ["*\\Battle.net\\*", "*\\Blizzard Entertainment\\*"], "mode": "scheduled" },
     { "name": "Minecraft", "match": ["minecraftlauncher", "minecraft"], "paths": ["*\\.minecraft\\*"], "mode": "scheduled" },
     { "name": "EA / Ubisoft / GOG", "match": ["eadesktop", "origin", "ubisoftconnect", "upc", "galaxyclient"], "paths": ["*\\EA Games\\*", "*\\Ubisoft\\*", "*\\GOG Galaxy\\Games\\*"], "mode": "scheduled" },
     { "name": "Xbox app games", "match": ["xboxpcapp"], "paths": ["*\\XboxGames\\*"], "mode": "scheduled" }
   ],
   "sites": [
-    { "domain": "roblox.com", "mode": "scheduled" },
     { "domain": "epicgames.com", "mode": "scheduled" },
     { "domain": "fortnite.com", "mode": "scheduled" },
-    { "domain": "store.steampowered.com", "mode": "scheduled" },
-    { "domain": "steamcommunity.com", "mode": "scheduled" },
-    { "domain": "twitch.tv", "mode": "scheduled" },
     { "domain": "poki.com", "mode": "scheduled" },
     { "domain": "crazygames.com", "mode": "scheduled" },
     { "domain": "miniclip.com", "mode": "scheduled" },
