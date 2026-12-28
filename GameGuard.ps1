@@ -32,12 +32,12 @@ $DefaultConfigJson = @'
   "lockdown": false,
   "bonus": { "date": "", "minutes": 0 },
   "schedule": {
-    "mon": { "windows": ["13:00-23:59"], "minutes": 600 },
-    "tue": { "windows": ["13:00-23:59"], "minutes": 600 },
-    "thu": { "windows": ["13:00-23:59"], "minutes": 600 },
-    "fri": { "windows": ["13:00-23:59"], "minutes": 600 },
-    "sat": { "windows": ["13:00-23:59"], "minutes": 600 },
-    "sun": { "windows": ["13:00-23:59"], "minutes": 600 }
+    "mon": { "windows": ["13:00-23:59"], "minutes": 240 },
+    "tue": { "windows": ["13:00-23:59"], "minutes": 240 },
+    "thu": { "windows": ["13:00-23:59"], "minutes": 240 },
+    "fri": { "windows": ["13:00-23:59"], "minutes": 240 },
+    "sat": { "windows": ["13:00-23:59"], "minutes": 240 },
+    "sun": { "windows": ["13:00-23:59"], "minutes": 240 }
   },
   "apps": [
     { "name": "Epic Games", "match": ["epicgameslauncher", "epicwebhelper"], "paths": ["*\\Epic Games\\*"], "mode": "scheduled" },
