@@ -38,7 +38,7 @@ $DefaultConfigJson = @'
     "thu": { "windows": ["17:00-18:30"], "minutes": 60 },
     "fri": { "windows": ["17:00-19:00"], "minutes": 90 },
     "sat": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 120 },
-    "sun": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 120 }
+    "sun": { "windows": ["10:00-12:00", "14:00-16:00"], "minutes": 360 }
   },
   "apps": [
     { "name": "Steam", "match": ["steam", "steamwebhelper"], "paths": ["*\\steamapps\\common\\*"], "mode": "scheduled" },
