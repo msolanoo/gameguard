@@ -740,6 +740,13 @@ if ($Run) {
     $st = if (Test-Path $State) { try { Get-Content $State -Raw | ConvertFrom-Json } catch { $null } } else { $null }
     if (-not $st -or $st.date -ne $today) { $st = [pscustomobject]@{ date = $today; used = 0; budget = $budget } }
     $st.budget = $budget
+    # A run can take over a minute, and Windows then skips the next one. Charge the real time since the
+    # last run. A gap over 4 minutes means the PC was asleep or off, so only 1 minute is charged.
+    $tick = 1
+    if ($st.lastRun) { $gap = ($now - [datetime]$st.lastRun).TotalMinutes; if ($gap -gt 1 -and $gap -le 4) { $tick = [int][Math]::Round($gap) } }
+    $st | Add-Member -NotePropertyName lastRun -NotePropertyValue $now.ToString('s') -Force
+    # true when this run passed the 10, 5 or 1 minute warning point
+    $warn = { param($left) @(10, 5, 1 | Where-Object { $left -gt 0 -and $left -le $_ -and ($left + $tick) -gt $_ }).Count -gt 0 }
     if (-not $st.PSObject.Properties['extraUsed']) { $st | Add-Member -NotePropertyName extraUsed -NotePropertyValue 0 }
     if ([int]$st.extraUsed -gt $extra) { $st.extraUsed = $extra }    # extra time was cleared
     $hasExtra = (-not $lock) -and ([int]$st.extraUsed -lt $extra)
@@ -879,30 +886,30 @@ if ($Run) {
     }
 
     foreach ($n in $limitedRunning.Keys) {
-        $st.apps.$n = [int]$st.apps.$n + 1
+        $st.apps.$n = [Math]::Min($appLimit[$n], [int]$st.apps.$n + $tick)
         $left = $appLimit[$n] - $st.apps.$n
         $more = if ($n -match 'browser') { $hasExtraWeb } else { $hasExtra }
-        if (-not $more -and ($left -eq 10 -or $left -eq 5 -or $left -eq 1)) {
+        if (-not $more -and (& $warn $left)) {
             Show-ChildMsg ([string]$c.childUser) "$n time ends in $left minute(s)."
         }
     }
 
     if ($scheduledRunning) {
-        $st.used++
+        $st.used = [Math]::Min($budget, [int]$st.used + $tick)
         $left = $budget - $st.used
-        if (-not $hasExtra -and ($left -eq 10 -or $left -eq 5 -or $left -eq 1)) {
+        if (-not $hasExtra -and (& $warn $left)) {
             Show-ChildMsg ([string]$c.childUser) "Game time ends in $left minute(s). Save your game."
         }
     }
     if ($usingExtra) {
-        $st.extraUsed = [int]$st.extraUsed + 1
+        $st.extraUsed = [Math]::Min($extra, [int]$st.extraUsed + $tick)
         $left = $extra - $st.extraUsed
-        if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) { Show-ChildMsg ([string]$c.childUser) "Extra game time ends in $left minute(s)." }
+        if (& $warn $left) { Show-ChildMsg ([string]$c.childUser) "Extra game time ends in $left minute(s)." }
     }
     if ($usingExtraWeb) {
-        $st.extraWebUsed = [int]$st.extraWebUsed + 1
+        $st.extraWebUsed = [Math]::Min($extraWeb, [int]$st.extraWebUsed + $tick)
         $left = $extraWeb - $st.extraWebUsed
-        if ($left -eq 10 -or $left -eq 5 -or $left -eq 1) { Show-ChildMsg ([string]$c.childUser) "Extra browser time ends in $left minute(s)." }
+        if (& $warn $left) { Show-ChildMsg ([string]$c.childUser) "Extra browser time ends in $left minute(s)." }
     }
     $st | ConvertTo-Json -Depth 5 | Set-Content -Path $State
 
