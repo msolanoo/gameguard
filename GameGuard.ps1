@@ -127,6 +127,8 @@ function Send-NewProgramAlerts($procs, $c) {
         $name = [string]$p.ProcessName
         if (-not $name -or $known[$name.ToLower()] -or $names -contains $name) { continue }
         if ($name -in $NoiseApps -or $name -match 'crash' -or ($p.Path -and $p.Path -like "$env:windir\*")) { continue }
+        # Windows sometimes withholds a system program's path; skip it if System32 has a program of that name.
+        if (-not $p.Path -and (Test-Path -LiteralPath "$env:windir\System32\$name.exe")) { continue }
         $byName = $false; $byPath = $null
         foreach ($app in @($c.apps)) {
             if (@($app.match) -contains $name.ToLower()) { $byName = $true; break }
