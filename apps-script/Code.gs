@@ -47,14 +47,18 @@ function saveRules(json) {
 
 // Adds (or with 0, clears) extra minutes for one day, on top of whatever is stored now,
 // so a page that has been open for a while cannot undo someone else's change.
-function addExtra(date, minutes) {
+// kind is "minutes" (gaming) or "browser".
+function addExtra(date, minutes, kind) {
+  var key = kind === 'browser' ? 'browser' : 'minutes';
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     var c = JSON.parse(rulesFile_().getBlob().getDataAsString('UTF-8'));
-    var have = c.bonus && c.bonus.date === date ? Number(c.bonus.minutes) || 0 : 0;
-    var total = minutes ? have + Number(minutes) : 0;
-    c.bonus = total ? { date: date, minutes: total } : { date: '', minutes: 0 };
+    var b = c.bonus && c.bonus.date === date ? c.bonus : {};
+    var now = { minutes: Number(b.minutes) || 0 };
+    now.browser = b.browser === undefined ? now.minutes : Number(b.browser) || 0;
+    now[key] = minutes ? now[key] + Number(minutes) : 0;
+    c.bonus = { date: now.minutes || now.browser ? date : '', minutes: now.minutes, browser: now.browser };
     return saveRules(JSON.stringify(c, null, 2));
   } finally {
     lock.releaseLock();

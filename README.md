@@ -25,7 +25,7 @@ The goals:
 | Per-app limits | An app can have its own daily minutes. It then ignores the play windows and the shared budget. |
 | Always blocked | Listed apps and sites never open. |
 | Website blocking | Scheduled sites are blocked outside play windows. |
-| Extra time | Adds minutes for today only. Does not override lockdown or "always" apps. |
+| Extra time | Adds minutes for today only, with separate amounts for gaming and browsers. Does not override lockdown or "always" apps. |
 | Lockdown | Blocks every listed app and site until switched off. |
 | Warnings | The child gets a pop-up 10, 5 and 1 minute before time ends. |
 | New-program alerts | Optional phone notification when an unknown program runs. |
@@ -119,7 +119,7 @@ This removes the task and site blocks. Files and logs stay in the folder, and th
 |---|---|
 | `childUser` | Child's Windows username. |
 | `lockdown` | `true` blocks every listed app and site. |
-| `bonus` | `{date, minutes}`: extra time for one day. |
+| `bonus` | `{date, minutes, browser}`: extra gaming and browser time for one day. |
 | `schedule` | Per weekday: `{minutes, windows[]}`, for example `"17:00-18:30"`. |
 | `apps[]` | `name`, `match` (process names), `paths` (patterns), `mode` (`scheduled` or `always`), `activeOnly`, `limit {weekday, weekend}`. |
 | `sites[]` | `{domain, mode}`. |

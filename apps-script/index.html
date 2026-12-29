@@ -132,15 +132,11 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
         <label class="switch"><input type="checkbox" id="lockdown"> Block every listed app and site now</label>
       </div>
       <div class="field">
-        <span class="cap">Extra time today</span>
-        <div class="bonus-btns">
-          <button class="btn small" type="button" data-bonus="15">+15 min</button>
-          <button class="btn small" type="button" data-bonus="30">+30 min</button>
-          <button class="btn small" type="button" data-bonus="60">+60 min</button>
-          <button class="btn small" type="button" data-bonus="0">Clear</button>
+          <span class="cap">Extra time today</span>
+          <div class="bonus-btns"><span class="note" style="min-width:64px">Gaming</span><button class="btn small" type="button" data-bonus="15" data-kind="minutes">+15 min</button><button class="btn small" type="button" data-bonus="30" data-kind="minutes">+30 min</button><button class="btn small" type="button" data-bonus="60" data-kind="minutes">+60 min</button><button class="btn small" type="button" data-bonus="0" data-kind="minutes">Clear</button></div>
+          <div class="bonus-btns"><span class="note" style="min-width:64px">Browser</span><button class="btn small" type="button" data-bonus="15" data-kind="browser">+15 min</button><button class="btn small" type="button" data-bonus="30" data-kind="browser">+30 min</button><button class="btn small" type="button" data-bonus="60" data-kind="browser">+60 min</button><button class="btn small" type="button" data-bonus="0" data-kind="browser">Clear</button></div>
+          <span class="note" id="bonusNote"></span>
         </div>
-        <span class="note" id="bonusNote"></span>
-      </div>
     </div>
   </section>
 
@@ -272,6 +268,7 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     n.childUser = String(c.childUser || "");
     n.lockdown = !!c.lockdown;
     n.bonus = { date: (c.bonus && c.bonus.date) || "", minutes: Number(c.bonus && c.bonus.minutes) || 0 };
+    n.bonus.browser = c.bonus && c.bonus.browser != null ? Number(c.bonus.browser) || 0 : n.bonus.minutes;
     DAYS.forEach(function (d) {
       var s = c.schedule && c.schedule[d[0]];
       if (s) n.schedule[d[0]] = { windows: Array.isArray(s.windows) ? s.windows.map(String) : [], minutes: Number(s.minutes) || 0 };
@@ -299,7 +296,7 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
       return r;
     });
     o.sites = o.sites.map(function (s) { return { domain: cleanDomain(s.domain), mode: s.mode }; }).filter(function (s) { return s.domain; });
-    if (o.bonus.date !== todayStr() || !o.bonus.minutes) o.bonus = { date: "", minutes: 0 };
+    if (o.bonus.date !== todayStr() || !(o.bonus.minutes || o.bonus.browser)) o.bonus = { date: "", minutes: 0, browser: 0 };
     return o;
   }
 
@@ -345,8 +342,8 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
     });
     $("#total").textContent = "Week total: " + fmtH(total);
     $("#sub").textContent = "rules for " + (cfg.childUser.trim() || "(set a username)");
-    var b = cfg.bonus.date === todayStr() ? cfg.bonus.minutes : 0;
-    $("#bonusNote").textContent = b ? "+" + b + " min extra today. Overrides the schedule and limits, and ends at midnight." : "No extra time added today. These buttons save right away.";
+    var on = cfg.bonus.date === todayStr(), g = on ? cfg.bonus.minutes : 0, w = on ? cfg.bonus.browser || 0 : 0;
+    $("#bonusNote").textContent = (g || w ? "Extra today: gaming +" + g + " min, browser +" + w + " min. Ends at midnight." : "No extra time added today.") + " These buttons save right away.";
     if (document.activeElement !== $("#raw")) $("#raw").value = JSON.stringify(exportObj(), null, 2);
     var probs = validate(), bn = $("#banner");
     bn.classList.toggle("on", probs.length > 0);
@@ -465,22 +462,22 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
   $("#childUser").addEventListener("input", function (e) { cfg.childUser = e.target.value; queueSave(); });
   $("#lockdown").addEventListener("change", function (e) { cfg.lockdown = e.target.checked; queueSave(); });
   document.querySelectorAll("[data-bonus]").forEach(function (b) {
-    b.addEventListener("click", function () { extraTime(Number(b.getAttribute("data-bonus"))); });
+    b.addEventListener("click", function () { extraTime(Number(b.getAttribute("data-bonus")), b.getAttribute("data-kind")); });
   });
-  function bumpExtra(add) {
-    if (cfg.bonus.date !== todayStr()) cfg.bonus = { date: todayStr(), minutes: 0 };
-    cfg.bonus.minutes = add === 0 ? 0 : cfg.bonus.minutes + add;
-    if (!cfg.bonus.minutes) cfg.bonus = { date: "", minutes: 0 };
+  function bumpExtra(add, kind) {
+    if (cfg.bonus.date !== todayStr()) cfg.bonus = { date: todayStr(), minutes: 0, browser: 0 };
+    cfg.bonus[kind] = add === 0 ? 0 : (cfg.bonus[kind] || 0) + add;
+    if (!cfg.bonus.minutes && !cfg.bonus.browser) cfg.bonus = { date: "", minutes: 0, browser: 0 };
   }
   // Saves at once. With other unsaved edits on the page it only joins them, so nothing is saved by surprise.
   var extraBusy = false;
-  async function extraTime(add) {
-    if (dirty || !saved) { bumpExtra(add); queueSave(); return; }
+  async function extraTime(add, kind) {
+    if (dirty || !saved) { bumpExtra(add, kind); queueSave(); return; }
     if (extraBusy) return;
     extraBusy = true; setStatus("Saving\u2026");
     try {
-      if (live) adopt(JSON.parse((await server("addExtra", [todayStr(), add])).json));
-      else { bumpExtra(add); localStorage.setItem("gg-demo", JSON.stringify(exportObj())); adopt(cfg); }
+      if (live) adopt(JSON.parse((await server("addExtra", [todayStr(), add, kind])).json));
+      else { bumpExtra(add, kind); localStorage.setItem("gg-demo", JSON.stringify(exportObj())); adopt(cfg); }
       setStatus(add ? "Extra time saved" : "Extra time cleared");
     } catch (e) { setStatus("Not saved: " + ((e && e.message) || "error")); }
     extraBusy = false;
@@ -536,6 +533,7 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
       var m = after.schedule[d[0]].minutes;
       if (m > LIMITS.day) w.push(d[1] + ": " + fmtH(m) + " of play time.");
     });
+    if (after.bonus.browser > LIMITS.bonus) w.push("Extra browser time today: " + fmtH(after.bonus.browser) + ".");
     if (after.bonus.minutes > LIMITS.bonus) w.push("Extra time today: " + fmtH(after.bonus.minutes) + ".");
     after.apps.forEach(function (a) {
       var l = a.limit || {};
