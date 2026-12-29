@@ -166,3 +166,9 @@ See [SECURITY.md](SECURITY.md).
 ## License
 
 [MIT](LICENSE)
+
+## Usage report
+
+The guard publishes today's time used and left to `<alert topic>-status` on ntfy.sh, and the panel shows it under
+"His PC today". Anyone who knows the alert topic can read it, so keep the topic private.
+

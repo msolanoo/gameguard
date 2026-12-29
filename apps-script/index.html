@@ -119,6 +119,13 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
 
   <div class="banner" id="banner" role="alert"></div>
 
+  <section id="today">
+    <h2>His PC today</h2>
+    <div id="stats"></div>
+    <p class="note" id="statsInfo">Loading…</p>
+    <div class="addrow"><button class="btn" type="button" id="refreshStats">Refresh</button></div>
+  </section>
+
   <section id="account">
     <h2>Account and overrides</h2>
     <p class="hint">Rules apply to one Windows account only. Your own admin account is never touched.</p>
@@ -631,6 +638,41 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
       loadNew();
     } catch (e) { info("Not saved: " + ((e && e.message) || "error")); }
   });
+
+  /* ---- today's usage: the PC publishes it to <alert channel>-status on ntfy.sh ---- */
+  function statRow(label, used, limit, extraLeft) {
+    var left = Math.max(0, limit - used);
+    var bar = el("div", { class: "strip", "aria-hidden": "true", style: "margin:4px 0 10px" },
+      el("i", { style: "left:0;width:" + (limit ? Math.min(100, used / limit * 100) : 0) + "%" }));
+    return el("div", {},
+      el("div", {}, el("strong", {}, label + ": " + fmtH(left + extraLeft) + " left"), " ",
+        el("span", { class: "note" }, "used " + fmtH(used) + " of " + fmtH(limit) + (extraLeft ? ", plus " + fmtH(extraLeft) + " extra" : ""))),
+      bar);
+  }
+  async function loadStats() {
+    var note = $("#statsInfo"), box = $("#stats");
+    note.textContent = "Loading…";
+    try {
+      var topic = live ? await server("getAlertTopic") : localStorage.getItem("gg-demo-topic") || "";
+      if (!topic) { note.textContent = "Save your alert channel under New programs first."; return; }
+      var r = await fetch("https://ntfy.sh/" + encodeURIComponent(topic + "-status") + "/json?poll=1&since=12h", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var last = (await r.text()).split("\n").filter(Boolean).map(JSON.parse).filter(function (m) { return m.event === "message"; }).pop();
+      box.textContent = "";
+      if (!last) { note.textContent = "No report in the last 12 hours. The PC reports while it is switched on."; return; }
+      var s = JSON.parse(last.message), at = new Date(last.time * 1000);
+      var when = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (s.date !== todayStr()) { note.textContent = "No report yet today. Last one was " + s.date + " at " + when + "."; return; }
+      var leftOf = function (x) { return Math.max(0, x.added - x.used); };
+      box.append(statRow("Gaming", s.gaming.used, s.gaming.limit, leftOf(s.extra.gaming)));
+      s.apps.forEach(function (a) {
+        box.append(statRow(a.name, a.used, a.limit, /browser/i.test(a.name) ? leftOf(s.extra.browser) : leftOf(s.extra.gaming)));
+      });
+      note.textContent = (s.lockdown ? "Lockdown is on. " : "") + "Play hours today: " + (s.windows.join(", ") || "none") + ". As of " + when + "; updates every few minutes.";
+    } catch (e) { note.textContent = "Could not load: " + ((e && e.message) || "error"); }
+  }
+  $("#refreshStats").addEventListener("click", loadStats);
+  loadStats();
 
   $("#save").addEventListener("click", save);
   $("#discard").addEventListener("click", function () { adopt(saved); setStatus("Changes discarded"); });

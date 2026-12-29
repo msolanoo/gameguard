@@ -176,6 +176,33 @@ function Publish-NewPrograms($c) {
     Set-Content -Path $sentFile -Value $body -Encoding UTF8
 }
 
+# Today's time used and left, published to <alert topic>-status for the panel. Sent when the numbers
+# change (at most every 7 minutes, to stay inside ntfy's daily limit), at once after a rules change,
+# and every 30 minutes as a heartbeat.
+function Publish-Status($st, [int]$budget, $appLimit, [int]$extra, [int]$extraWeb, $windows, [bool]$lock) {
+    $topicFile = Join-Path $Dir 'alert-topic.txt'
+    if (-not (Test-Path $topicFile)) { return }
+    $report = [ordered]@{
+        date = [string]$st.date; lockdown = $lock; windows = @($windows | Where-Object { $_ })
+        gaming = @{ used = [int]$st.used; limit = $budget }
+        apps = @(foreach ($n in @($appLimit.Keys | Sort-Object)) { @{ name = $n; used = [int]$st.apps.$n; limit = [int]$appLimit[$n] } })
+        extra = @{ gaming = @{ added = $extra; used = [int]$st.extraUsed }; browser = @{ added = $extraWeb; used = [int]$st.extraWebUsed } }
+    }
+    $body = $report | ConvertTo-Json -Depth 5 -Compress
+    $sentFile = Join-Path $Dir 'status-sent.txt'
+    if (Test-Path $sentFile) {
+        $last = (Get-Item $sentFile).LastWriteTime
+        $age = ((Get-Date) - $last).TotalMinutes
+        $rulesChanged = (Get-Item $Cfg).LastWriteTime -gt $last
+        $same = (Get-Content $sentFile -Raw).Trim() -eq $body
+        if (-not $rulesChanged -and $age -lt 30 -and ($same -or $age -lt 7)) { return }
+    }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $topic = (Get-Content $topicFile -Raw).Trim()
+    Invoke-RestMethod -Method Post -Uri "https://ntfy.sh/$topic-status" -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 10 | Out-Null
+    Set-Content -Path $sentFile -Value $body -Encoding UTF8
+}
+
 # ---- foreground reporter ----
 # The guard runs as SYSTEM and cannot see the child's windows. A tiny helper runs inside the child's own
 # session and writes which program is in front (last ~60 s) to fg\fg.json. Apps with "activeOnly": true
@@ -898,6 +925,7 @@ if ($Run) {
     $killedIds = @($kill | ForEach-Object { if ($_.P) { $_.P.Id } else { $_.Id } })
     try { Write-UsageLog $procs $c $now $killedIds $limitedRunning } catch { Write-GuardLog ('usage log failed: ' + $_.Exception.Message) }
     try { Send-NewProgramAlerts $procs $c } catch { Write-GuardLog ('new program alert failed: ' + $_.Exception.Message) }
+    try { Publish-Status $st $budget $appLimit $extra $extraWeb $windows $lock } catch { Write-GuardLog ('status report failed: ' + $_.Exception.Message) }
     try { Publish-NewPrograms $c } catch { Write-GuardLog ('new program list failed: ' + $_.Exception.Message) }
     try { Invoke-WebHarvest $c $now } catch { Write-GuardLog ('web log failed: ' + $_.Exception.Message) }
     exit
