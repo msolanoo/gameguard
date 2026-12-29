@@ -640,13 +640,15 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
   });
 
   /* ---- today's usage: the PC publishes it to <alert channel>-status on ntfy.sh ---- */
-  function statRow(label, used, limit, extraLeft) {
-    var left = Math.max(0, limit - used);
+  // Extra time is part of the day's total, so the bar and the figures include it.
+  function statRow(label, used, limit, extra) {
+    var added = (extra && extra.added) || 0, spent = Math.min(added, (extra && extra.used) || 0);
+    var total = limit + added, done = Math.min(total, Math.min(used, limit) + spent);
     var bar = el("div", { class: "strip", "aria-hidden": "true", style: "margin:4px 0 10px" },
-      el("i", { style: "left:0;width:" + (limit ? Math.min(100, used / limit * 100) : 0) + "%" }));
+      el("i", { style: "left:0;width:" + (total ? done / total * 100 : 0) + "%" }));
     return el("div", {},
-      el("div", {}, el("strong", {}, label + ": " + fmtH(left + extraLeft) + " left"), " ",
-        el("span", { class: "note" }, "used " + fmtH(used) + " of " + fmtH(limit) + (extraLeft ? ", plus " + fmtH(extraLeft) + " extra" : ""))),
+      el("div", {}, el("strong", {}, label + ": " + fmtH(total - done) + " left"), " ",
+        el("span", { class: "note" }, "used " + fmtH(done) + " of " + fmtH(total) + (added ? " (includes " + fmtH(added) + " extra)" : ""))),
       bar);
   }
   async function loadStats() {
@@ -663,10 +665,9 @@ ul.limits { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px;
       var s = JSON.parse(last.message), at = new Date(last.time * 1000);
       var when = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       if (s.date !== todayStr()) { note.textContent = "No report yet today. Last one was " + s.date + " at " + when + "."; return; }
-      var leftOf = function (x) { return Math.max(0, x.added - x.used); };
-      box.append(statRow("Gaming", s.gaming.used, s.gaming.limit, leftOf(s.extra.gaming)));
+      box.append(statRow("Gaming", s.gaming.used, s.gaming.limit, s.extra.gaming));
       s.apps.forEach(function (a) {
-        box.append(statRow(a.name, a.used, a.limit, /browser/i.test(a.name) ? leftOf(s.extra.browser) : leftOf(s.extra.gaming)));
+        box.append(statRow(a.name, a.used, a.limit, /browser/i.test(a.name) ? s.extra.browser : s.extra.gaming));
       });
       note.textContent = (s.lockdown ? "Lockdown is on. " : "") + "Play hours today: " + (s.windows.join(", ") || "none") + ". As of " + when + "; updates every few minutes.";
     } catch (e) { note.textContent = "Could not load: " + ((e && e.message) || "error"); }
